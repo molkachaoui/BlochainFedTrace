@@ -1,4 +1,4 @@
-# Installation de l'environnement sous Windows (PowerShell), depuis la racine du dépôt.
+﻿# Installation de l'environnement sous Windows (PowerShell), depuis la racine du dépôt.
 # Usage : .\setup.ps1 -All                      -> tout le projet (recommandé)
 #         .\setup.ps1                           -> dépendances communes seulement
 #         .\setup.ps1 -Module federated_learning | traceability
