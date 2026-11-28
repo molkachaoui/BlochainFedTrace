@@ -1,0 +1,16 @@
+{
+  "name": "fedtrace-gateway",
+  "version": "1.0.0",
+  "description": "Passerelle REST locale entre Python (BlockchainService) et Hyperledger Fabric",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.0",
+    "@hyperledger/fabric-gateway": "~1.7.0"
+  }
+}

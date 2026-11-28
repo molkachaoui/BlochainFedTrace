@@ -1,0 +1,17 @@
+{
+  "name": "fedtrace-chaincode",
+  "version": "1.0.0",
+  "description": "Chaincode FedTrace : ancrage des contributions, modèles globaux et diagnostics",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "fabric-chaincode-node start",
+    "test": "node --test test/fedtrace.test.js"
+  },
+  "dependencies": {
+    "fabric-contract-api": "~2.5.8",
+    "fabric-shim": "~2.5.8"
+  }
+}

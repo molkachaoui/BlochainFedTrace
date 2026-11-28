@@ -1,3 +1,6 @@
-# Membre 2 — décommenter selon la plateforme retenue
-# web3>=6.15          # si Ethereum
-# py-solc-x>=2.0      # si Ethereum
+# Membre 2 — plateforme retenue : Hyperledger Fabric (D5)
+# Côté Python : rien à installer (BlockchainService utilise urllib).
+# Côté réseau (WSL Ubuntu) : Docker, binaires Fabric 2.5, Node.js >= 18
+#   - chaincode : blockchain/contracts/fedtrace (npm install)
+#   - passerelle : blockchain/gateway (npm install)
+# Voir blockchain/fabric/README.md
