@@ -12,8 +12,22 @@ cd C:\Users\DELL\OneDrive\Bureau\BlockChain
 .\setup.ps1 -Module federated_learning   # Membre 1
 .\setup.ps1 -Module blockchain           # Membre 2
 .\setup.ps1 -Module traceability         # Membre 3
-pytest                                   # 14 tests doivent passer
+pytest                                   # 74 tests Python (1 sauté sans Fabric)
+cd blockchain\contracts\fedtrace; npm test; cd ..\..\..   # 7 tests du chaincode
 ```
+
+## Démonstration
+
+```powershell
+.\lancer_demo.ps1                        # Fabric + passerelle + dashboard (http://localhost:8050)
+python -m dashboard                      # dashboard seul (registre local si Fabric absent)
+uvicorn backend.api:app --reload         # API REST, documentation sur /docs
+python -m traceability.measures --save docs/resultats   # mesures des 3 configurations
+python -m blockchain.fabric.demo_fabric --save docs/resultats   # transactions réelles Fabric
+```
+
+Les 5 scénarios obligatoires et l'endroit où les montrer : `docs/integration.md`.
+README par module : `federated_learning/`, `blockchain/fabric/`, `traceability/`.
 
 Si PowerShell bloque le script : `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -29,7 +43,7 @@ Si PowerShell bloque le script : `Set-ExecutionPolicy -Scope CurrentUser RemoteS
 | `tests/` | tous | données factices et tests d'intégration |
 | `storage/` | — | stockage hors chaîne (ignoré par git) |
 
-## Comment chacun travaille sans attendre les autres
+## Comment chacun a travaillé sans attendre les autres
 
 - **Membre 1** utilise `common.hooks.NoOpHook` → fédération seule.
 - **Membre 2** implémente `common.ledger_interface.LedgerService`.

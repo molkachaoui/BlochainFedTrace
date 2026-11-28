@@ -9,6 +9,27 @@
 | D5 | Plateforme blockchain : Hyperledger Fabric (voir analyse) | adoptée |
 | D6 | Jeu de données médical : synthétique (`federated_learning/dataset.py`) | adoptée |
 | D7 | Stratégie d'agrégation robuste : médiane coordonnée par coordonnée | adoptée |
+| D8 | Compléments d'interface (champs facultatifs, hook initial, cliniques suspectes, règles du chaincode) | adoptée |
+
+## D8 — Compléments d'interface (rétrocompatibles)
+Ajouts qui ne cassent aucun enregistrement existant :
+- `ContributionRecord.update_ref` et `GlobalModelRecord.model_ref` (facultatifs) :
+  référence hors chaîne `storage://…` des poids, comme au §7 du cahier des charges ;
+- `DiagnosisRecord.validation_status` accepte `"certified"` (le modèle utilisé
+  était certifié au moment du diagnostic) ;
+- hook facultatif `on_initial_model(params)` : le serveur l'appelle avant le
+  round 1, l'agent ancre le modèle initial (racine de la provenance) ;
+- métriques du modèle : `eval_set` (jeu d'évaluation) et `suspects` (clinique
+  dont la distance à la médiane dépasse 2,5 fois la distance médiane). Seuil
+  mesuré : rapport max / médiane < 2 en non-IID honnête, > 100 pour du bruit,
+  > 3 dès le round 3 pour des étiquettes inversées ;
+- règles du chaincode : modèle global écrit seulement par l'organisation du
+  serveur d'agrégation (Org1MSP dans le prototype) ; diagnostic écrit par
+  l'organisation de sa clinique et seulement sur un modèle ancré ; champs
+  obligatoires, types, champs inconnus refusés, enregistrement limité à 8 Ko
+  (des poids complets ne passent pas). `LocalLedger` applique les mêmes règles
+  de parent et de modèle certifié ;
+- pseudonymes : HMAC-SHA256, clé `FEDTRACE_PSEUDO_KEY` ou `storage/secrets/pseudo_key`.
 
 ## D2 — Règle canonique d'empreinte
 - Paramètres : dict de tableaux nommés ; noms triés alphabétiquement ;

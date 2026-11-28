@@ -1,47 +1,29 @@
-"""Démo de bout en bout : fédération réelle ancrée dans Hyperledger Fabric.
+"""Démo de bout en bout sur Hyperledger Fabric, avec journal des transactions.
 
 Prérequis : réseau démarré (fedtrace_network.sh up) et passerelle lancée.
-    python -m blockchain.fabric.demo_fabric --rounds 3
+    python -m blockchain.fabric.demo_fabric --rounds 3 --save docs/resultats
 
-Ce hook de démonstration ancre directement chaque contribution et chaque
-modèle global. Ce n'est PAS l'agent d'ancrage du Membre 3 (file d'attente,
-reprise sur panne…), seulement une preuve que la chaîne complète fonctionne.
+Chaîne complète : 3 cliniques -> serveur fédéré -> AnchoringAgent (Membre 3)
+-> BlockchainService -> passerelle -> chaincode fedtrace. Puis un diagnostic
+certifié, un modèle falsifié refusé, un accès interdit refusé par le
+chaincode et la provenance relue dans Fabric. Avec --save, toutes les
+transactions (tx_id réels) sont écrites dans transactions_fabric.md (§5.4).
 """
 from __future__ import annotations
 
 import argparse
+import os
+import tempfile
+import time
+from pathlib import Path
 
 from blockchain.blockchain_service import BlockchainService
-from common.ledger_interface import DuplicateRecord
-from common.schemas import ContributionRecord, GlobalModelRecord
-from federated_learning.federated_server import build_clients, run_federation
-from federated_learning.model import create_model, get_params
-from traceability.hashing import hash_parameters
-
-
-class FabricDemoHook:
-    """Ancre les empreintes (jamais les poids) à chaque round."""
-
-    def __init__(self, ledger: BlockchainService, initial_hash: str):
-        self.ledger = ledger
-        self.parent = initial_hash
-        self.update_hash: dict[str, str] = {}
-
-    def on_contributions(self, round_id, updates):
-        self.update_hash = {}
-        for clinic_id, (params, n) in updates.items():
-            h = hash_parameters(params)
-            self.update_hash[clinic_id] = h
-            self.ledger.register_contribution(ContributionRecord(
-                round_id=round_id, clinic_id=clinic_id, update_hash=h, num_samples=n))
-
-    def on_global_model(self, round_id, params, strategy, accepted, rejected, metrics):
-        h = hash_parameters(params)
-        self.ledger.register_global_model(GlobalModelRecord(
-            round_id=round_id, model_hash=h, parent_model_hash=self.parent, strategy=strategy,
-            accepted=[self.update_hash[c] for c in accepted],
-            rejected=[self.update_hash[c] for c in rejected], metrics=metrics))
-        self.parent = h
+from common import paths
+from federated_learning.federated_server import build_clients, privacy_parameters, run_federation
+from traceability.anchoring_agent import AnchoringAgent
+from traceability.certification import UncertifiedModel, audit_explanation, diagnose
+from traceability.hashing import load_npz
+from traceability.provenance import provenance_tree
 
 
 def main(argv=None):
@@ -49,33 +31,63 @@ def main(argv=None):
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--strategy", default="median")
     ap.add_argument("--malicious", default="clinic_C")
+    ap.add_argument("--save", default=None, help="dossier où écrire transactions_fabric.md")
     args = ap.parse_args(argv)
 
     ledger = BlockchainService()
     if not ledger.health():
         raise SystemExit("Passerelle Fabric injoignable (voir blockchain/fabric/README.md).")
+    os.environ.setdefault("FEDTRACE_STORAGE", tempfile.mkdtemp(prefix="fedtrace_fabric_"))
+    seed = int(time.time()) % 10_000          # nouvelles empreintes à chaque démo
 
-    init = get_params(create_model(0))  # même modèle initial que run_federation(seed=0)
-    init_hash = hash_parameters(init)
+    clients = build_clients("iid", {args.malicious: "noise"} if args.malicious else None,
+                            local_epochs=2, seed=seed)
+    agent = AnchoringAgent(ledger, privacy=privacy_parameters(clients))
+    history = run_federation(clients, args.rounds, args.strategy, hook=agent, seed=seed)
+    final = load_npz(paths.global_model_path(args.rounds))
+    print(f"Modèle final {agent.parent[:16]}…  statut={agent.status(agent.parent)}"
+          f"  accuracy={history[-1]['accuracy']:.3f}")
+
+    checks = []
+    res = diagnose(ledger, final, clients[1].data.X_test[0], f"fabric-demo-{seed}", "clinic_B")
+    checks.append(("Diagnostic certifié ancré par clinic_B (Org2MSP)", res.tx_id))
+    checks.append(("Audit de l'explication", audit_explanation(ledger, res.diagnosis_id)["status"]))
+    forged = {k: v.copy() for k, v in final.items()}
+    forged["fc3.bias"][0] += 1e-3
     try:
-        ledger.register_global_model(GlobalModelRecord(
-            round_id=0, model_hash=init_hash, parent_model_hash=None, strategy="init",
-            accepted=[], rejected=[], metrics={}))
-    except DuplicateRecord:
-        pass  # déjà ancré lors d'une démo précédente
+        diagnose(ledger, forged, clients[0].data.X_test[0], f"fabric-forged-{seed}", "clinic_A")
+        checks.append(("Modèle falsifié", "ACCEPTÉ (anomalie)"))
+    except UncertifiedModel:
+        checks.append(("Modèle falsifié (1 poids)", "refusé par la porte de certification"))
+    try:   # diagnostic citant un modèle jamais ancré : le chaincode lui-même refuse
+        ledger._request("POST", "/diagnosis", {
+            "diagnosis_id": f"D-INTRUS-{seed}", "model_hash": "0" * 64, "explanation_hash": "0" * 64,
+            "clinic_id": "clinic_A", "case_pseudonym": "CASE-X", "probability": 0.5})
+        checks.append(("Diagnostic sur un modèle inconnu, écrit directement", "ACCEPTÉ (anomalie)"))
+    except ValueError as err:
+        checks.append(("Diagnostic sur un modèle inconnu, écrit directement", f"refusé par le chaincode ({err})"))
+    tree = provenance_tree(ledger, res.diagnosis_id)
+    checks.append(("Provenance relue dans Fabric", f"{tree['rounds']} modèles, "
+                   f"{len(tree['clinics'])} cliniques, {tree['elapsed_ms']} ms"))
+    for label, value in checks:
+        print(f"  {label} : {value}")
 
-    clients = build_clients("iid", {args.malicious: "noise"} if args.malicious else None, local_epochs=2)
-    hook = FabricDemoHook(ledger, init_hash)
-    history = run_federation(clients, args.rounds, args.strategy, hook=hook, save=False)
-
-    print(f"Modèle final ancré : {hook.parent[:16]}…  accuracy={history[-1]['accuracy']:.3f}")
-    print("Audit de provenance (lu dans Fabric) :")
-    for m in ledger.get_model_provenance(hook.parent):
-        dist = m.metrics.get("distances", {})
-        suspect = max(dist, key=dist.get) if dist else "-"
-        print(f"  round {m.round_id}  {m.strategy:<7} acc={m.metrics.get('accuracy', '-')}"
-              f"  distances={dist}  clinique la plus éloignée : {suspect}")
-    print(f"Vérification : modèle final certifié = {ledger.verify_model(hook.parent)}")
+    if args.save:
+        out = Path(args.save) / "transactions_fabric.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        rows = [f"| {e['kind']} | {e.get('round_id', '')} | {e.get('clinic_id', '')} | `{e['key'][:16]}…` "
+                f"| {e['status']} | `{e.get('tx_id') or '—'}` |" for e in agent.journal]
+        rows.append(f"| diagnosis | | clinic_B | `{res.diagnosis_id}` | anchored | `{res.tx_id}` |")
+        out.write_text(
+            "# Transactions réelles sur Hyperledger Fabric\n\n"
+            f"Démo du {time.strftime('%Y-%m-%d %H:%M')} : {args.rounds} rounds, stratégie "
+            f"{args.strategy}, clinique malveillante {args.malicious}. Canal `fedtrace`, "
+            "chaincode `fedtrace`, endossement MAJORITY.\n\n"
+            "| Type | Round | Clinique | Clé | Statut | Transaction Fabric |\n| --- | --- | --- | --- | --- | --- |\n"
+            + "\n".join(rows) + "\n\n## Vérifications\n\n"
+            + "\n".join(f"- {label} : {value}" for label, value in checks) + "\n",
+            encoding="utf-8")
+        print(f"-> {out}")
 
 
 if __name__ == "__main__":
