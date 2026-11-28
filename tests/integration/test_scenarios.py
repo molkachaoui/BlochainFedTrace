@@ -10,7 +10,8 @@ import pytest
 
 from blockchain.local_ledger import LocalLedger
 from common import paths
-from federated_learning.federated_server import build_clients, privacy_parameters, run_federation
+from federated_learning.federated_server import (build_clients, privacy_parameters, run_federation,
+                                                 train_outside_federation)
 from federated_learning.model import create_model, get_params
 from traceability.anchoring_agent import AnchoringAgent
 from traceability.certification import UncertifiedModel, audit_explanation, diagnose
@@ -26,7 +27,7 @@ def ledger(tmp_path, monkeypatch):
     return LocalLedger()
 
 
-def federate(ledger, strategy="median", attack=None, mode="iid", rounds=ROUNDS):
+def federate(ledger, strategy="median_filter", attack=None, mode="iid", rounds=ROUNDS):
     clients = build_clients(mode, attack, local_epochs=2)
     agent = AnchoringAgent(ledger, privacy=privacy_parameters(clients))
     history = run_federation(clients, rounds, strategy, hook=agent)
@@ -65,7 +66,7 @@ def test_scenario_2_explication_falsifiee(ledger):
 
 def test_scenario_3_modele_non_certifie(ledger):
     clients, _, _, final = federate(ledger, rounds=1)
-    outsider = get_params(create_model(seed=999))                # modèle extérieur à la fédération
+    outsider = train_outside_federation(clients, seed=999)       # entraîné hors fédération
     with pytest.raises(UncertifiedModel):
         diagnose(ledger, outsider, a_patient(clients), "patient-003", "clinic_A")
     tweaked = {k: v.copy() for k, v in final.items()}
@@ -77,12 +78,18 @@ def test_scenario_3_modele_non_certifie(ledger):
 def test_scenario_4_clinique_malveillante(ledger, tmp_path, monkeypatch):
     attack = {"clinic_C": "noise"}
     _, _, h_fedavg, _ = federate(LocalLedger(tmp_path / "fedavg.jsonl"), "fedavg", attack)
-    _, agent, h_krum, final = federate(ledger, "krum", attack)
-    assert h_krum[-1]["accuracy"] > h_fedavg[-1]["accuracy"] + 0.3   # le robuste résiste
-    # Sort de la contribution ancré : Krum l'écarte explicitement.
-    model = ledger.get_model_provenance(hash_global_model(final))[0]
-    rejected = [ledger.get_history(h)[0]["payload"]["clinic_id"] for h in model.rejected]
-    assert rejected == ["clinic_C"]
+    _, agent, h_rob, final = federate(ledger, "median_filter", attack)
+    assert h_rob[-1]["accuracy"] > h_fedavg[-1]["accuracy"] + 0.3    # le robuste résiste
+    # Preuve d'exclusion : à chaque round, le rejet de clinic_C est ancré avec le modèle,
+    # et sa contribution (ancrée AVANT l'agrégation) reste dans le registre : non-répudiation.
+    for model in ledger.get_model_provenance(hash_global_model(final))[:-1]:
+        rejected = [ledger.get_history(h)[0]["payload"]["clinic_id"] for h in model.rejected]
+        assert rejected == ["clinic_C"] and len(model.accepted) == 2
+    # Non robuste : la même contribution est intégrée au modèle, et c'est aussi visible.
+    led_avg = LocalLedger(tmp_path / "fedavg.jsonl")
+    last_avg = led_avg.get_model_provenance(led_avg._blocks()[-1]["key"])[0]
+    assert len(last_avg.accepted) == 3 and last_avg.rejected == []
+    assert last_avg.metrics["suspects"] == ["clinic_C"]
     # La médiane, elle, ne rejette personne : la clinique est signalée « suspecte » dans les métriques ancrées.
     _, _, h_median, final_m = federate(LocalLedger(tmp_path / "median.jsonl"), "median", attack)
     anchored = LocalLedger(tmp_path / "median.jsonl").get_model_provenance(hash_global_model(final_m))[0]

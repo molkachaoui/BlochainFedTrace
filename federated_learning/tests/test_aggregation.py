@@ -60,6 +60,21 @@ def test_distances_reperent_la_clinique_aberrante():
     assert d["clinic_C"] > 100 * d["clinic_A"]
 
 
+def test_median_filter_ecarte_nommement_le_tricheur():
+    from federated_learning.aggregation import median_filter
+    rng = np.random.default_rng(0)
+    base = {"w": np.ones((4, 4), dtype=np.float32)}
+    ups = {c: ({"w": base["w"] + rng.normal(0, 0.01, (4, 4)).astype(np.float32)}, 100)
+           for c in ("clinic_A", "clinic_B")}
+    ups["clinic_C"] = ({"w": np.full((4, 4), 50.0, dtype=np.float32)}, 100)
+    res = median_filter(ups)
+    assert res.rejected == ["clinic_C"] and res.accepted == ["clinic_A", "clinic_B"]
+    assert np.abs(res.params["w"] - 1).max() < 0.05
+    honest = {c: ups[c] for c in ("clinic_A", "clinic_B")}
+    honest["clinic_C"] = ({"w": base["w"] + 0.005}, 100)
+    assert median_filter(honest).rejected == []         # aucun faux rejet
+
+
 def test_flag_outliers_signale_la_clinique_aberrante():
     from federated_learning.aggregation import flag_outliers
     assert flag_outliers({"clinic_A": 1.5, "clinic_B": 1.4, "clinic_C": 300.0}) == ["clinic_C"]

@@ -30,7 +30,8 @@ from common import paths
 from common.ledger_interface import LedgerService, LedgerUnavailable
 from federated_learning.dataset import CLASSES
 from federated_learning.federated_server import (build_clients, federated_evaluate,
-                                                 privacy_parameters, run_federation)
+                                                 privacy_parameters, run_federation,
+                                                 train_outside_federation)
 from federated_learning.model import create_model, evaluate, get_params, set_params
 from traceability.anchoring_agent import AnchoringAgent
 from traceability.certification import (RegistryUnavailable, UncertifiedModel,
@@ -44,7 +45,7 @@ CLINIC_MSP = {"clinic_A": "Org1MSP", "clinic_B": "Org2MSP", "clinic_C": "Org3MSP
 CLINIC_PEER = {"clinic_A": "peer0.org1.example.com:7051",
                "clinic_B": "peer0.org2.example.com:9051",
                "clinic_C": "peer0.org3.example.com:11051"}
-STRAT_FR = {"median": "Médiane", "fedavg": "FedAvg", "krum": "Krum", "trimmed_mean": "Trimmed mean"}
+STRAT_FR = {"median_filter": "Filtrage par la médiane", "median": "Médiane", "fedavg": "FedAvg", "krum": "Krum", "trimmed_mean": "Trimmed mean"}
 PACE = 0.35  # secondes entre deux étapes, pour que le jury suive
 
 app = FastAPI(title="FedTrace dashboard")
@@ -281,7 +282,7 @@ def _run(cfg: dict) -> None:
 
 
 class RunConfig(BaseModel):
-    strategy: str = "median"
+    strategy: str = "median_filter"
     malicious: str | None = "clinic_C"
     attack: str = "noise"
     rounds: int = 5
@@ -389,7 +390,7 @@ def diagnose_case(req: DiagnoseRequest):
     data = _clients[req.clinic_id].data
     idx = req.patient % len(data.y_test)
     params = {"final": lambda: _final_params, "forged": _forged,
-              "outsider": lambda: get_params(create_model(seed=987654))}[req.model]()
+              "outsider": lambda: train_outside_federation([_clients[req.clinic_id]], seed=987)}[req.model]()
     case = f"{req.clinic_id}-patient-test-{idx:04d}"       # identifiant fictif, jamais ancré
     entry = {"at": _now(), "clinic_id": req.clinic_id, "model": req.model, "patient": idx,
              "true_class": CLASSES[int(data.y_test[idx])]}

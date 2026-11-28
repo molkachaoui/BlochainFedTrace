@@ -123,9 +123,24 @@ def flag_outliers(distances: dict[str, float], factor: float = SUSPECT_FACTOR) -
     return sorted(c for c, d in distances.items() if d > factor * ref)
 
 
+def median_filter(updates: Updates, factor: float = SUSPECT_FACTOR) -> AggregationResult:
+    """Filtrage par la médiane (stratégie robuste retenue, D9).
+
+    1. distance de chaque mise à jour à la médiane coordonnée par coordonnée ;
+    2. les cliniques aberrantes (flag_outliers) sont ÉCARTÉES, nommément :
+       leur rejet est ancré avec le modèle (preuve d'exclusion) ;
+    3. FedAvg pondéré sur les contributions retenues : aucune donnée honnête
+       n'est gaspillée, contrairement à Krum qui écarte toujours f cliniques.
+    """
+    rejected = flag_outliers(update_distances(updates), factor)
+    accepted = sorted(c for c in updates if c not in rejected)
+    return AggregationResult(_weighted_mean(updates, accepted), accepted, rejected)
+
+
 STRATEGIES = {
     "fedavg": fedavg,
     "median": median,
+    "median_filter": median_filter,
     "trimmed_mean": trimmed_mean,
     "krum": krum,
 }

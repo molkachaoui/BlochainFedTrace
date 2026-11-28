@@ -247,7 +247,7 @@ function blockArt(blocks) {
 
 const CLASS_LABEL = { sain: "Sain", lupus: "Lupus", polyarthrite_rhumatoide: "Polyarthrite rhumatoïde" };
 const CLASS_COLOR = { sain: "#16a34a", lupus: "#2563eb", polyarthrite_rhumatoide: "#ea580c" };
-const STRAT = { median: "Médiane", fedavg: "FedAvg", krum: "Krum", init: "Initial" };
+const STRAT = { median_filter: "Filtrage médiane", median: "Médiane", fedavg: "FedAvg", krum: "Krum", init: "Initial" };
 const KIND = { model: ["Modèle global", "blue"], contribution: ["Contribution", "orange"], diagnosis: ["Diagnostic", "green"] };
 const ANCHOR = { anchored: ["ancré", "green"], pending: ["en attente", "orange"], duplicate: ["déjà ancré", "gray"], failed: ["refusé", "red"], blocked: ["bloqué", "red"] };
 const anchorTag = (st) => { const a = ANCHOR[st] || [st || "—", "gray"]; return `<span class="tag ${a[1]}">${a[0]}</span>`; };
@@ -345,7 +345,7 @@ function pageHome() {
     <p class="hint">Les trois cliniques entraînent le modèle chez elles ; seuls les poids voyagent, et chaque étape est ancrée dans la blockchain.</p>
     <div class="form">
       <label>Stratégie d'agrégation<select id="f-strategy">
-        <option value="median">Médiane (robuste)</option><option value="fedavg">FedAvg (moyenne)</option><option value="krum">Krum</option></select></label>
+        <option value="median_filter">Filtrage par la médiane (robuste, écarte)</option><option value="median">Médiane coordonnée</option><option value="fedavg">FedAvg (moyenne)</option><option value="krum">Krum</option></select></label>
       <label>Clinique malveillante<select id="f-malicious">
         <option value="clinic_C">Clinique C</option><option value="clinic_B">Clinique B</option><option value="">Aucune</option></select></label>
       <label>Attaque<select id="f-attack">
@@ -521,7 +521,7 @@ function pageAudit() {
   const ds = S.diagnoses || [];
   const rows = ds.slice().reverse().map((d) => `<tr>
       <td class="muted">${d.at}</td><td>${NAME[d.clinic_id]}</td>
-      <td>${{ final: "Modèle fédéré", forged: "Modèle falsifié (1 poids)", outsider: "Modèle extérieur" }[d.model]}</td>
+      <td>${{ final: "Modèle fédéré", forged: "Modèle falsifié (1 poids)", outsider: "Modèle entraîné hors fédération" }[d.model]}</td>
       <td>${d.accepted ? `<b>${CLASS_LABEL[d.predicted_class] || d.predicted_class}</b> ${pct(d.probability)}<div class="muted" style="font-size:12px">réel : ${CLASS_LABEL[d.true_class]}</div>` : `<span class="red">${esc(d.reason)}</span>`}</td>
       <td>${d.accepted ? `<span class="mono">${esc(d.case_pseudonym)}</span>` : "—"}</td>
       <td>${d.accepted ? anchorTag(d.anchor_status) : `<span class="tag red">refusé</span>`}</td>
@@ -542,7 +542,7 @@ function pageAudit() {
     <div class="form">
       <label>Clinique émettrice<select id="d-clinic">${CL.map((c) => `<option value="${c}">${NAME[c]}</option>`).join("")}</select></label>
       <label>Patient de test n°<input id="d-patient" type="number" min="0" value="${Math.floor(Math.random() * 100)}" style="min-width:90px"></label>
-      <label>Modèle chargé<select id="d-model"><option value="final">Modèle fédéré (final)</option><option value="forged">Modèle falsifié (1 poids)</option><option value="outsider">Modèle extérieur</option></select></label>
+      <label>Modèle chargé<select id="d-model"><option value="final">Modèle fédéré (final)</option><option value="forged">Modèle falsifié (1 poids)</option><option value="outsider">Modèle entraîné hors fédération</option></select></label>
       <button id="diagBtn" ${S.final_hash ? "" : "disabled"}>Diagnostiquer</button>
     </div>
   </div>
@@ -583,7 +583,7 @@ function render() {
   $("page").innerHTML = html; lastHtml = html; lastKey = r.key;
   document.querySelectorAll(".log").forEach((e, i) => { e.scrollTop = scrolls[i] || 0; });
   const cfg = S.config || {};
-  const init = { "f-strategy": cfg.strategy || "median", "f-malicious": S.config ? (cfg.malicious || "") : "clinic_C", "f-attack": cfg.attack || "noise" };
+  const init = { "f-strategy": cfg.strategy || "median_filter", "f-malicious": S.config ? (cfg.malicious || "") : "clinic_C", "f-attack": cfg.attack || "noise" };
   Object.entries(init).forEach(([id, v]) => { if ($(id)) $(id).value = keep[id] ?? v; });
   ["f-rounds", "d-clinic", "d-patient", "d-model"].forEach((id) => { if ($(id) && keep[id]) $(id).value = keep[id]; });
   bind();

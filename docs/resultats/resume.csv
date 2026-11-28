@@ -1,10 +1,13 @@
 scenario,strategy,round,accuracy,f1,rejected
 normal,fedavg,10,0.8867,0.8778,
 normal,median,10,0.885,0.8772,
+normal,median_filter,10,0.8867,0.8778,
 normal,krum,10,0.8783,0.8678,clinic_C
 clinic_C envoie du bruit,fedavg,10,0.265,0.1391,
 clinic_C envoie du bruit,median,10,0.8833,0.8752,
+clinic_C envoie du bruit,median_filter,10,0.8833,0.8744,clinic_C
 clinic_C envoie du bruit,krum,10,0.8833,0.8744,clinic_C
 clinic_C fausses étiquettes (non-IID),fedavg,10,0.5383,0.3923,
 clinic_C fausses étiquettes (non-IID),median,10,0.8717,0.7139,
+clinic_C fausses étiquettes (non-IID),median_filter,10,0.8567,0.699,clinic_C
 clinic_C fausses étiquettes (non-IID),krum,10,0.86,0.7049,clinic_C

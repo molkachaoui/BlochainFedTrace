@@ -26,7 +26,7 @@ SCENARIOS = [
     ("clinic_C envoie du bruit", "iid", "noise"),
     ("clinic_C fausses étiquettes (non-IID)", "non_iid", "label_flip"),
 ]
-STRATEGIES = ("fedavg", "median", "krum")
+STRATEGIES = ("fedavg", "median", "median_filter", "krum")
 
 
 def run_scenarios(n_rounds: int = 10, strategies: tuple[str, ...] = STRATEGIES,

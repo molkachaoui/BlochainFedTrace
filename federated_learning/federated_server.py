@@ -85,6 +85,20 @@ def run_federation(
     return history
 
 
+def train_outside_federation(clients: list[HospitalClient], seed: int = 0,
+                             epochs: int = 10) -> NamedParams:
+    """Modèle entraîné HORS fédération (scénario « modèle non certifié »).
+
+    Même architecture, entraîné de façon centralisée sur les données d'une
+    seule clinique : il peut être bon, mais aucun round ne l'a produit.
+    """
+    from federated_learning.model import train
+    model = create_model(seed)
+    data = clients[0].data
+    train(model, data.X_train, data.y_train, epochs=epochs, seed=seed)
+    return get_params(model)
+
+
 def privacy_parameters(clients: list[HospitalClient]) -> dict[str, dict]:
     """clinic_id -> paramètres de confidentialité déclarés (pour l'agent d'ancrage)."""
     return {c.clinic_id: dict(c.privacy_parameters) for c in clients}

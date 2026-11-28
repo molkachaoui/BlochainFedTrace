@@ -41,7 +41,7 @@ def _unavailable(err: Exception):
 
 class RunRequest(BaseModel):
     rounds: int = 3
-    strategy: str = "median"
+    strategy: str = "median_filter"
     mode: str = "iid"
     malicious: Optional[str] = None
     attack: str = "noise"
