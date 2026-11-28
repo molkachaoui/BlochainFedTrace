@@ -92,6 +92,23 @@ test('diagnostic lisible et historique d\'une clé', async () => {
     assert.strictEqual(hist[0].kind, 'diagnosis');
 });
 
+test('arbre de provenance en un seul appel', async () => {
+    const cc = new FedTraceContract();
+    const ctx = makeCtx('Org1MSP');
+    await cc.RegisterGlobalModel(ctx, model('m0', null, 0));
+    await cc.RegisterContribution(ctx, JSON.stringify({ round_id: 1, clinic_id: 'clinic_A', update_hash: 'uA', num_samples: 5 }));
+    const m1 = JSON.parse(model('m1', 'm0', 1));
+    m1.accepted = ['uA'];
+    m1.rejected = ['uX'];
+    await cc.RegisterGlobalModel(ctx, JSON.stringify(m1));
+    await cc.RegisterDiagnosis(ctx, diag('d1', 'm1'));
+    const b = JSON.parse(await cc.GetProvenanceBundle(ctx, '', 'd1'));
+    assert.strictEqual(b.diagnosis.payload.model_hash, 'm1');
+    assert.deepStrictEqual(b.models.map((m) => m.key), ['m1', 'm0']);
+    assert.strictEqual(b.contributions.uA.submitter_msp, 'Org1MSP');
+    assert.strictEqual(b.contributions.uX, null);
+});
+
 test('seul le serveur d\'agrégation ancre un modèle global', async () => {
     const cc = new FedTraceContract();
     const ctx = makeCtx('Org2MSP');

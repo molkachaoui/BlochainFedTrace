@@ -64,6 +64,8 @@ class CountingLedger(LedgerService):
     def verify_diagnosis(self, d): return self.inner.verify_diagnosis(d)
     def get_model_provenance(self, h): return self.inner.get_model_provenance(h)
     def get_history(self, k): return self.inner.get_history(k)
+    def get_provenance_bundle(self, model_hash="", diagnosis_id=""):
+        return self.inner.get_provenance_bundle(model_hash, diagnosis_id)
 
 
 class TimedHook:
@@ -107,7 +109,7 @@ def run_config(config: int, ledger_kind: str, rounds: int, n_diag: int, seed: in
         hook = TimedHook(AnchoringAgent(ledger, privacy=privacy_parameters(clients),
                                         anchor_contributions=config == 3))
     start = time.perf_counter()
-    history = run_federation(clients, rounds, "median", hook=hook, seed=seed)
+    history = run_federation(clients, rounds, "median_filter", hook=hook, seed=seed)
     total = time.perf_counter() - start
     row = {"configuration": CONFIGS[config - 1], "registre": ledger_kind if ledger else "aucun",
            "rounds": rounds, "accuracy_finale": history[-1]["accuracy"],
@@ -171,6 +173,54 @@ def run_all(ledger_kind: str = "local", rounds: int = 5, n_diag: int = 20, seed:
     return [run_config(c, ledger_kind, rounds, n_diag, seed + c) for c in (1, 2, 3)]
 
 
+SIZES = (1_000, 10_000, 100_000, 1_000_000, 10_000_000)   # nombre de paramètres du modèle
+
+
+def volume_vs_model_size(ledger_kind: str = "local", sizes=SIZES, seed: int = 7) -> list[dict]:
+    """Volume écrit par round quand la taille du modèle varie (§10).
+
+    Un round synthétique (3 contributions + 1 modèle) est ancré pour des
+    modèles de 1 000 à 10 millions de paramètres. Seules les empreintes
+    (64 caractères) partent dans le registre : le volume doit rester constant,
+    seul le temps de hachage local grandit avec le modèle.
+    """
+    from traceability.hashing import hash_parameters
+    rows = []
+    rng = np.random.default_rng(seed)
+    for n in sizes:
+        os.environ["FEDTRACE_STORAGE"] = tempfile.mkdtemp(prefix=f"fedtrace_size{n}_")
+        ledger = CountingLedger(_make_ledger(ledger_kind))
+        agent = AnchoringAgent(ledger, persist=False)
+        base = {"w": rng.normal(size=n).astype(np.float32)}
+        updates = {c: ({"w": base["w"] + rng.normal(0, 0.01, n).astype(np.float32)}, 100)
+                   for c in ("clinic_A", "clinic_B", "clinic_C")}
+        agent.on_initial_model(base)
+        before_bytes, before_writes = ledger.bytes, ledger.writes
+        t0 = time.perf_counter()
+        hash_parameters(updates["clinic_A"][0])
+        hash_ms = (time.perf_counter() - t0) * 1000
+        t0 = time.perf_counter()
+        agent.on_contributions(1, updates)
+        agent.on_global_model(1, {"w": base["w"] * np.float32(1.001)}, "median_filter", sorted(updates), [], {"accuracy": 0.9})
+        rows.append({"parametres": n, "taille_poids_octets": n * 4,
+                     "octets_ecrits_par_round": ledger.bytes - before_bytes,
+                     "transactions_par_round": ledger.writes - before_writes,
+                     "hachage_d_une_mise_a_jour_ms": round(hash_ms, 2),
+                     "ancrage_du_round_ms": round((time.perf_counter() - t0) * 1000, 1)})
+    return rows
+
+
+def sizes_markdown(rows: list[dict]) -> str:
+    lines = ["| Paramètres du modèle | Poids (hors chaîne) | Octets écrits par round | Transactions | "
+             "Hachage d'une mise à jour (ms) | Ancrage du round (ms) |",
+             "| --- | --- | --- | --- | --- | --- |"]
+    for r in rows:
+        lines.append(f"| {r['parametres']:,} | {r['taille_poids_octets'] / 1e6:.3g} Mo | "
+                     f"{r['octets_ecrits_par_round']} | {r['transactions_par_round']} | "
+                     f"{r['hachage_d_une_mise_a_jour_ms']} | {r['ancrage_du_round_ms']} |".replace(",", " "))
+    return "\n".join(lines)
+
+
 def to_markdown(rows: list[dict]) -> str:
     lines = ["| Mesure | " + " | ".join(r["configuration"] for r in rows) + " |",
              "| --- |" + " --- |" * len(rows)]
@@ -193,7 +243,7 @@ def to_markdown(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def save(rows: list[dict], out_dir: str | Path, suffix: str = "") -> list[Path]:
+def save(rows: list[dict], out_dir: str | Path, suffix: str = "", size_rows=None) -> list[Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(k for r in rows for k in r))
@@ -202,7 +252,10 @@ def save(rows: list[dict], out_dir: str | Path, suffix: str = "") -> list[Path]:
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()
         w.writerows(rows)
-    md_path.write_text("# Mesures des 3 configurations\n\n" + to_markdown(rows) + "\n", encoding="utf-8")
+    text = "# Mesures des 3 configurations\n\n" + to_markdown(rows) + "\n"
+    if size_rows:
+        text += ("\n## Volume écrit selon la taille du modèle\n\n" + sizes_markdown(size_rows) + "\n")
+    md_path.write_text(text, encoding="utf-8")
     return [csv_path, md_path]
 
 
@@ -214,9 +267,11 @@ def main(argv=None):
     ap.add_argument("--save", default=None)
     args = ap.parse_args(argv)
     rows = run_all(args.ledger, args.rounds, args.diagnoses)
+    size_rows = volume_vs_model_size(args.ledger)
     print(to_markdown(rows))
+    print(sizes_markdown(size_rows))
     if args.save:
-        for p in save(rows, args.save, "" if args.ledger == "local" else "_fabric"):
+        for p in save(rows, args.save, "" if args.ledger == "local" else "_fabric", size_rows):
             print(f"-> {p}")
 
 

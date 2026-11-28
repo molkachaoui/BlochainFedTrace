@@ -1,4 +1,4 @@
 configuration,registre,rounds,accuracy_finale,duree_par_round_s,surcout_ancrage_par_round_ms,transactions_par_round,octets_ecrits_par_round,taille_registre_octets,diagnostics,porte_certification_ms,provenance_ms,detection_explications_falsifiees,detection_modeles_modifies,taux_faux_refus
-1. fédération seule,aucun,3,0.895,0.719,0.0,0,0,0,,,,,,
-2. + ancrage des modèles,real,3,0.88,6.384,5635.0,1.33,821,2462,,,,,,
-3. + contributions et certification,real,3,0.8917,19.069,18290.1,4.33,2105,8074,5,6339.9,33257.1,5/5,5/5,0/5
+1. fédération seule,aucun,3,0.895,0.296,0.0,0,0,0,,,,,,
+2. + ancrage des modèles,real,3,0.885,5.259,4958.9,1.33,827,2480,,,,,,
+3. + contributions et certification,real,3,0.8867,8.747,8465.7,4.33,2112,8095,5,6337.0,2080.5,5/5,5/5,0/5

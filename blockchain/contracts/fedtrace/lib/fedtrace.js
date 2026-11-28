@@ -214,6 +214,35 @@ class FedTraceContract extends Contract {
         return JSON.stringify(chain);
     }
 
+    /**
+     * Arbre de provenance complet en UN appel : diagnostic (facultatif) ->
+     * modèles jusqu'au round 0 -> blocs des contributions retenues / écartées.
+     * Évite une requête réseau par nœud (la provenance passait de ~33 s à 1 appel).
+     */
+    async GetProvenanceBundle(ctx, modelHash, diagnosisId) {
+        const out = { diagnosis: null, models: [], contributions: {} };
+        if (diagnosisId) {
+            out.diagnosis = await this._get(ctx, 'diagnosis', diagnosisId);
+            if (!out.diagnosis) return JSON.stringify(out);
+            modelHash = out.diagnosis.payload.model_hash;
+        }
+        const seen = new Set();
+        let current = modelHash;
+        while (current && !seen.has(current)) {
+            seen.add(current);
+            const block = await this._get(ctx, 'model', current);
+            if (!block) break;
+            out.models.push(block);
+            for (const h of [...(block.payload.accepted || []), ...(block.payload.rejected || [])]) {
+                if (!(h in out.contributions)) {
+                    out.contributions[h] = await this._get(ctx, 'contribution', h);
+                }
+            }
+            current = block.payload.parent_model_hash;
+        }
+        return JSON.stringify(out);
+    }
+
     async GetHistory(ctx, key) {
         const out = [];
         for (const kind of KINDS) {

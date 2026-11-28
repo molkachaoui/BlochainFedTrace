@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
 from common import paths
@@ -44,7 +45,7 @@ class AnchoringAgent:
                  privacy: Optional[dict[str, dict]] = None,
                  anchor_contributions: bool = True,
                  listener: Optional[Callable[[dict], None]] = None,
-                 persist: bool = True):
+                 persist: bool = True, parallel: bool = True):
         """
         privacy              : clinic_id -> paramètres de confidentialité déclarés ;
         anchor_contributions : False = configuration « ancrage des modèles seuls » (§13) ;
@@ -57,6 +58,7 @@ class AnchoringAgent:
         self.anchor_contributions = anchor_contributions
         self.listener = listener
         self.persist = persist
+        self.parallel = parallel                  # contributions d'un round ancrées en parallèle
         self.parent: Optional[str] = None
         self.hashes: dict[str, str] = {}          # round courant : clinic_id -> update_hash
         self.journal: list[dict] = []
@@ -160,13 +162,44 @@ class AnchoringAgent:
         self.hashes = {cid: hash_contribution(p) for cid, (p, _) in updates.items()}
         if not self.anchor_contributions:
             return
-        for cid in sorted(updates):
-            rec = ContributionRecord(
-                round_id=round_id, clinic_id=cid, update_hash=self.hashes[cid],
-                num_samples=updates[cid][1],
-                privacy_params=self.privacy.get(cid, DEFAULT_PRIVACY),
-                update_ref=paths.storage_ref(paths.update_path(round_id, cid)))
-            self.anchor("contribution", rec, clinic_id=cid)
+        recs = {cid: ContributionRecord(
+            round_id=round_id, clinic_id=cid, update_hash=self.hashes[cid],
+            num_samples=updates[cid][1],
+            privacy_params=self.privacy.get(cid, DEFAULT_PRIVACY),
+            update_ref=paths.storage_ref(paths.update_path(round_id, cid))) for cid in sorted(updates)}
+        with self._lock:
+            if len(self.queue):
+                self._flush()
+            if self.parallel and not len(self.queue):
+                # Chaque clinique signe avec sa propre identité : les transactions sont
+                # indépendantes et entrent dans le même bloc Fabric (surcoût ÷ nb de cliniques).
+                with ThreadPoolExecutor(max_workers=len(recs)) as pool:
+                    outcomes = dict(zip(recs, pool.map(self._try_register, recs.values())))
+                for cid, rec in recs.items():
+                    self._record_outcome("contribution", rec, outcomes[cid], clinic_id=cid)
+            else:
+                for cid, rec in recs.items():
+                    self._anchor("contribution", rec, clinic_id=cid)
+
+    def _try_register(self, rec):
+        try:
+            return ANCHORED, self.ledger.register_contribution(rec).tx_id, None
+        except LedgerUnavailable as err:
+            return PENDING, None, str(err)
+        except DuplicateRecord:
+            return DUPLICATE, None, None
+        except (ValueError, PermissionError) as err:
+            return FAILED, None, str(err)
+
+    def _record_outcome(self, kind, rec, outcome, **meta) -> dict:
+        status, tx, err = outcome
+        if status == PENDING:
+            self.queue.push(kind, rec.model_dump(mode="json"))
+        entry = {"kind": kind, "key": getattr(rec, _KEY_FIELD[kind]), "round_id": rec.round_id,
+                 "tx_id": tx, "status": status, **meta}
+        if err:
+            entry["error"] = err
+        return self._log(entry)
 
     def on_global_model(self, round_id: int, params: NamedParams, strategy: str,
                         accepted: list[str], rejected: list[str], metrics: dict) -> dict:

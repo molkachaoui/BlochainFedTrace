@@ -17,7 +17,7 @@
 | 1. Nominal | `test_scenario_1_nominal` | Lancer une fédération, puis Diagnostic et audit |
 | 2. Explication falsifiée | `test_scenario_2_explication_falsifiee` | Auditer, puis « Falsifier l'explication » |
 | 3. Modèle non certifié | `test_scenario_3_modele_non_certifie` | Diagnostic avec « Modèle falsifié » ou « Modèle extérieur » |
-| 4. Clinique malveillante | `test_scenario_4_clinique_malveillante` | Clinique C malveillante, FedAvg contre Médiane ou Krum |
+| 4. Clinique malveillante | `test_scenario_4_clinique_malveillante` | Clinique C malveillante : Filtrage par la médiane (rejet ancré) contre FedAvg (intégrée, visible par ses distances) |
 | 5. Registre indisponible | `test_scenario_5_registre_indisponible` | « Arrêter le registre » pendant un round, puis « Redémarrer et rejouer la file » |
 
 ## Mesures (§13)

@@ -9,6 +9,7 @@
 | D5 | Plateforme blockchain : Hyperledger Fabric (voir analyse) | adoptée |
 | D6 | Jeu de données médical : synthétique (`federated_learning/dataset.py`) | adoptée |
 | D7 | Stratégie d'agrégation robuste : médiane coordonnée par coordonnée | adoptée |
+| D9 | Stratégie robuste retenue : filtrage par la médiane (remplace D7 par défaut) | adoptée |
 | D8 | Compléments d'interface (champs facultatifs, hook initial, cliniques suspectes, règles du chaincode) | adoptée |
 
 ## D8 — Compléments d'interface (rétrocompatibles)
@@ -141,3 +142,34 @@ cette mesure est infalsifiable et l'audit repère la clinique aberrante.
 Risques : installation plus longue (prévoir une journée) et Docker Desktop à
 démarrer avant chaque démo. Repli si Fabric bloque : Ethereum local, sans
 changer le reste du code grâce à `LedgerService`.
+
+## D9 — Filtrage par la médiane : un rejet nommé et ancré
+Le cahier des charges (§6, §9) exige une **preuve d'exclusion** : la contribution
+aberrante doit être écartée et ce rejet ancré. La médiane (D7) neutralise le
+tricheur sans le nommer (`rejected` vide). Stratégie retenue : `median_filter`
+(`federated_learning/aggregation.py`) :
+1. distance de chaque mise à jour à la médiane coordonnée par coordonnée ;
+2. clinique écartée si sa distance dépasse 2,5 fois la distance médiane ;
+3. FedAvg pondéré sur les contributions retenues.
+
+Résultats (10 rounds, `docs/resultats/resume.csv`) — accuracy au dernier round :
+
+| Scénario | FedAvg | Médiane | Filtrage médiane | Krum |
+|---|---|---|---|---|
+| Normal (IID) | 88,7 % | 88,5 % | 88,7 % | 87,8 % |
+| clinic_C envoie du bruit | 26,5 % | 88,3 % | 88,3 % | 88,3 % |
+| clinic_C fausses étiquettes (non-IID) | 53,8 % | 87,2 % | 85,7 % | 86,0 % |
+
+- aucun faux rejet en scénario normal (0 round sur 10), contrairement à Krum ;
+- bruit : clinic_C écartée à chaque round ; fausses étiquettes : écartée dès le round 2 ;
+- limites : seuil empirique, au plus une clinique malveillante sur trois, une
+  attaque discrète (sous le seuil) passe et reste seulement visible dans les distances ancrées.
+
+## Performance sur Fabric
+- Contributions d'un round ancrées **en parallèle** (une identité par clinique) :
+  elles entrent dans le même bloc.
+- Provenance en un seul appel (`GetProvenanceBundle`) : 33 s → 2 s sur Fabric.
+- La latence restante vient du temps de bloc du `test-network` (BatchTimeout 2 s)
+  et de l'attente du commit : sur une vraie fédération (rounds de plusieurs minutes),
+  quelques secondes par round restent négligeables ; sur nos rounds simulés de < 1 s,
+  elles ne le sont pas. À déclarer dans le rapport.

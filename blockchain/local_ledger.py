@@ -5,6 +5,7 @@ Passer `online = False` simule une indisponibilité (scénario 5).
 """
 import hashlib
 import json
+import threading
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -25,6 +26,7 @@ class LocalLedger(LedgerService):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.touch(exist_ok=True)
         self.online = True
+        self._lock = threading.Lock()   # ancrages parallèles : un bloc à la fois
 
     # ---- interne ----
     def _blocks(self) -> list[dict]:
@@ -36,6 +38,10 @@ class LocalLedger(LedgerService):
             raise LedgerUnavailable("registre local hors ligne")
 
     def _append(self, kind: str, key: str, payload: dict) -> TxReceipt:
+        with self._lock:
+            return self._append_locked(kind, key, payload)
+
+    def _append_locked(self, kind: str, key: str, payload: dict) -> TxReceipt:
         self._check_online()
         blocks = self._blocks()
         if any(b["kind"] == kind and b["key"] == key for b in blocks):
@@ -104,6 +110,26 @@ class LocalLedger(LedgerService):
             chain.append(models[current])
             current = models[current].parent_model_hash
         return chain
+
+    def get_provenance_bundle(self, model_hash: str = "", diagnosis_id: str = "") -> dict:
+        """Même réponse que GetProvenanceBundle du chaincode, en une lecture du fichier."""
+        self._check_online()
+        idx = {(b["kind"], b["key"]): b for b in self._blocks()}
+        out = {"diagnosis": None, "models": [], "contributions": {}}
+        if diagnosis_id:
+            out["diagnosis"] = idx.get(("diagnosis", diagnosis_id))
+            if not out["diagnosis"]:
+                return out
+            model_hash = out["diagnosis"]["payload"]["model_hash"]
+        seen, current = set(), model_hash
+        while current and current not in seen and ("model", current) in idx:
+            seen.add(current)
+            block = idx[("model", current)]
+            out["models"].append(block)
+            for h in block["payload"]["accepted"] + block["payload"]["rejected"]:
+                out["contributions"].setdefault(h, idx.get(("contribution", h)))
+            current = block["payload"]["parent_model_hash"]
+        return out
 
     def get_history(self, key: str) -> list[dict]:
         self._check_online()

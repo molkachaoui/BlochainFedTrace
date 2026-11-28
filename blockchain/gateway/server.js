@@ -21,6 +21,7 @@
  *   GET  /diagnosis/<id>      -> bloc ancré ou 404
  *   GET  /provenance/<hash>   -> [GlobalModelRecord...]
  *   GET  /history/<key>       -> [{kind, key, tx_id, timestamp, block}...]
+ *   GET  /bundle/<hash>[?diagnosis=<id>] -> {diagnosis, models, contributions} (provenance en 1 appel)
  * Erreurs : 409 doublon, 403 interdit, 400 invalide, 503 réseau indisponible.
  */
 
@@ -134,6 +135,10 @@ async function route(req, res) {
     }
     if (req.method === 'GET' && parts[0] === 'provenance' && parts.length === 2) {
         return send(res, 200, JSON.parse(await evaluate('GetModelProvenance', parts[1])));
+    }
+    if (req.method === 'GET' && parts[0] === 'bundle') {
+        const diagnosis = new URL(req.url, 'http://x').searchParams.get('diagnosis') || '';
+        return send(res, 200, JSON.parse(await evaluate('GetProvenanceBundle', parts[1] || '', diagnosis)));
     }
     if (req.method === 'GET' && parts[0] === 'history' && parts.length === 2) {
         return send(res, 200, JSON.parse(await evaluate('GetHistory', parts[1])));

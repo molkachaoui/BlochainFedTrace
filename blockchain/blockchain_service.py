@@ -92,5 +92,10 @@ class BlockchainService(LedgerService):
         chain = self._request("GET", f"/provenance/{self._quote(model_hash)}") or []
         return [GlobalModelRecord(**m) for m in chain]
 
+    def get_provenance_bundle(self, model_hash: str = "", diagnosis_id: str = "") -> dict:
+        """Arbre de provenance en un seul appel (optionnel, voir traceability/provenance.py)."""
+        q = f"?diagnosis={self._quote(diagnosis_id)}" if diagnosis_id else ""
+        return self._request("GET", f"/bundle/{self._quote(model_hash or '-')}{q}") or {}
+
     def get_history(self, key: str) -> list[dict]:
         return self._request("GET", f"/history/{self._quote(key)}") or []

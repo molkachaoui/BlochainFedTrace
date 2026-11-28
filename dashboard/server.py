@@ -80,6 +80,8 @@ class _Switchable(LedgerService):
     def verify_diagnosis(self, d): return self._call("verify_diagnosis", d)
     def get_model_provenance(self, h): return self._call("get_model_provenance", h)
     def get_history(self, k): return self._call("get_history", k)
+    def get_provenance_bundle(self, model_hash="", diagnosis_id=""):
+        return self._call("get_provenance_bundle", model_hash, diagnosis_id)
 
 
 def _reset(cfg: dict) -> None:

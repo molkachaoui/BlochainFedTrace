@@ -9,7 +9,7 @@ blockchain : il appelle seulement un `AnchoringHook` (voir `common/hooks.py`).
 | `dataset.py` | Jeu synthétique (D6) : 10 variables, 3 classes, nettoyage, partition IID / non-IID en `clinic_A/B/C` |
 | `model.py` | MLP 10 → 32 → 16 → 3, sérialisation en dict nommé (D3), entraînement, évaluation, `predict_proba` |
 | `hospital_client.py` | Une clinique : entraînement local, attaques `noise` et `label_flip`, paramètres de confidentialité déclarés |
-| `aggregation.py` | FedAvg pondéré, médiane (D7), trimmed mean, Krum ; distances à la médiane et cliniques suspectes |
+| `aggregation.py` | FedAvg pondéré, filtrage par la médiane (D9, retenue), médiane (D7), trimmed mean, Krum ; distances à la médiane et cliniques suspectes |
 | `federated_server.py` | Orchestration des rounds, sauvegarde hors chaîne (`.npz`, `metrics.json`), adaptateur Flower |
 | `experiments.py` | Scénarios normal / malveillant et comparaison des stratégies |
 
@@ -36,6 +36,6 @@ pytest federated_learning
 ## Limites
 
 Fédération simulée sur une machine, cohorte synthétique unique découpée
-artificiellement. La médiane ne rejette personne (`rejected` vide) : la clinique
-aberrante est signalée par `suspects`, ancré avec le modèle. Krum, lui, rejette
-toujours une clinique, même honnête.
+artificiellement. Le filtrage par la médiane (D9) écarte nommément la clinique aberrante : son
+rejet est ancré. Seuil empirique (2,5) ; une attaque discrète sous le seuil passe.
+Krum rejette toujours une clinique, même honnête.
