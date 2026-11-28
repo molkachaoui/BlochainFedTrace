@@ -20,6 +20,7 @@ Règles :
 from __future__ import annotations
 
 import json
+import threading
 import time
 from typing import Callable, Optional
 
@@ -59,6 +60,7 @@ class AnchoringAgent:
         self.parent: Optional[str] = None
         self.hashes: dict[str, str] = {}          # round courant : clinic_id -> update_hash
         self.journal: list[dict] = []
+        self._lock = threading.RLock()            # dashboard : ancrage et rejeu depuis 2 threads
 
     # ---- journal ----
     def _notify(self, entry: dict) -> None:
@@ -102,6 +104,10 @@ class AnchoringAgent:
     # ---- ancrage ----
     def anchor(self, kind: str, rec, **meta) -> dict:
         """Ancre un enregistrement (ou le met en file) et renvoie l'entrée du journal."""
+        with self._lock:
+            return self._anchor(kind, rec, **meta)
+
+    def _anchor(self, kind: str, rec, **meta) -> dict:
         key = getattr(rec, _KEY_FIELD[kind])
         entry = {"kind": kind, "key": key, "round_id": getattr(rec, "round_id", None),
                  "tx_id": None, **meta}
@@ -124,6 +130,10 @@ class AnchoringAgent:
 
     def flush(self) -> int:
         """Rejoue la file de reprise ; met le journal à jour. Renvoie le nombre rejoué."""
+        with self._lock:
+            return self._flush()
+
+    def _flush(self) -> int:
         def done(kind, rec, receipt):
             e = self._entry(kind, getattr(rec, _KEY_FIELD[kind]))
             if e:
