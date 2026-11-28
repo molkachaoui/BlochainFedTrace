@@ -12,8 +12,8 @@ cd C:\Users\DELL\OneDrive\Bureau\BlockChain
 .\setup.ps1 -Module federated_learning   # Membre 1
 .\setup.ps1 -Module blockchain           # Membre 2
 .\setup.ps1 -Module traceability         # Membre 3
-pytest                                   # 74 tests Python (1 sauté sans Fabric)
-cd blockchain\contracts\fedtrace; npm test; cd ..\..\..   # 7 tests du chaincode
+pytest                                   # 75 tests Python (1 sauté sans Fabric)
+cd blockchain\contracts\fedtrace; npm test; cd ..\..\..   # 8 tests du chaincode
 ```
 
 ## Démonstration
