@@ -36,3 +36,16 @@ def ledger_path() -> Path:
 
 def retry_queue_path() -> Path:
     return root() / "retry_queue.jsonl"
+
+
+def anchoring_log_path() -> Path:
+    return root() / "anchoring_log.json"
+
+
+def storage_ref(path: Path) -> str:
+    """Référence hors chaîne d'un fichier : storage://<chemin relatif à la racine>."""
+    try:
+        rel = Path(path).relative_to(root())
+    except ValueError:
+        rel = Path(path)
+    return "storage://" + rel.as_posix()

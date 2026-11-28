@@ -75,13 +75,52 @@ test('une clinique ne peut ancrer que ses propres contributions', async () => {
     assert.strictEqual(block.submitter_msp, 'Org2MSP');
 });
 
+const diag = (id, m, clinic = 'clinic_A', extra = {}) => JSON.stringify({
+    diagnosis_id: id, model_hash: m, explanation_hash: 'e1', clinic_id: clinic,
+    case_pseudonym: 'CASE-1', probability: 0.9, validation_status: 'certified', ...extra,
+});
+
 test('diagnostic lisible et historique d\'une clé', async () => {
     const cc = new FedTraceContract();
     const ctx = makeCtx();
-    await cc.RegisterDiagnosis(ctx, JSON.stringify({ diagnosis_id: 'd1', model_hash: 'm0', probability: 0.9 }));
+    await cc.RegisterGlobalModel(ctx, model('m0', null, 0));
+    await cc.RegisterDiagnosis(ctx, diag('d1', 'm0'));
     assert.strictEqual(JSON.parse(await cc.ReadRecord(ctx, 'diagnosis', 'd1')).payload.probability, 0.9);
     assert.strictEqual(await cc.ReadRecord(ctx, 'diagnosis', 'absent'), '');
     const hist = JSON.parse(await cc.GetHistory(ctx, 'd1'));
     assert.strictEqual(hist.length, 1);
     assert.strictEqual(hist[0].kind, 'diagnosis');
+});
+
+test('seul le serveur d\'agrégation ancre un modèle global', async () => {
+    const cc = new FedTraceContract();
+    const ctx = makeCtx('Org2MSP');
+    await assert.rejects(cc.RegisterGlobalModel(ctx, model('m0', null, 0)), /FORBIDDEN/);
+    ctx.msp = 'Org1MSP';
+    await cc.RegisterGlobalModel(ctx, model('m0', null, 0));
+});
+
+test('diagnostic : modèle non certifié, mauvaise clinique, doublon', async () => {
+    const cc = new FedTraceContract();
+    const ctx = makeCtx('Org1MSP');
+    await assert.rejects(cc.RegisterDiagnosis(ctx, diag('d1', 'inconnu')), /INVALID: modèle non certifié/);
+    await cc.RegisterGlobalModel(ctx, model('m0', null, 0));
+    await assert.rejects(cc.RegisterDiagnosis(ctx, diag('d1', 'm0', 'clinic_B')), /FORBIDDEN/);
+    await cc.RegisterDiagnosis(ctx, diag('d1', 'm0'));
+    await assert.rejects(cc.RegisterDiagnosis(ctx, diag('d1', 'm0')), /DUPLICATE/);
+    await assert.rejects(cc.RegisterDiagnosis(ctx, diag('d2', 'm0', 'clinic_A', { probability: 1.5 })), /INVALID/);
+});
+
+test('données manquantes, JSON invalide, champs interdits et poids complets refusés', async () => {
+    const cc = new FedTraceContract();
+    const ctx = makeCtx('Org1MSP');
+    const contrib = (extra) => JSON.stringify({ round_id: 1, clinic_id: 'clinic_A', update_hash: 'u', num_samples: 5, ...extra });
+    await assert.rejects(cc.RegisterContribution(ctx, '{pas du json'), /INVALID: JSON illisible/);
+    await assert.rejects(cc.RegisterContribution(ctx, contrib({ update_hash: undefined })), /INVALID: champ manquant update_hash/);
+    await assert.rejects(cc.RegisterContribution(ctx, contrib({ round_id: '1' })), /INVALID: round_id/);
+    await assert.rejects(cc.RegisterContribution(ctx, contrib({ patient_name: 'Dupont' })), /INVALID: champ non autorisé patient_name/);
+    await assert.rejects(cc.RegisterContribution(ctx, contrib({ clinic_id: 'clinic_Z' })), /INVALID: clinique inconnue/);
+    const heavy = JSON.parse(model('m0', null, 0));
+    heavy.metrics = { weights: Array.from({ length: 931 }, () => Math.random()) };
+    await assert.rejects(cc.RegisterGlobalModel(ctx, JSON.stringify(heavy)), /trop volumineux/);
 });

@@ -33,6 +33,22 @@ def hash_json(obj: dict) -> str:
     return hashlib.sha256(canon.encode("utf-8")).hexdigest()
 
 
+# Fonctions nommées par usage (§6.1) : même règle canonique D2 dessous.
+def hash_contribution(params: NamedParams) -> str:
+    """Empreinte d'une mise à jour locale (contribution d'une clinique)."""
+    return hash_parameters(params)
+
+
+def hash_global_model(params: NamedParams) -> str:
+    """Empreinte d'un modèle global."""
+    return hash_parameters(params)
+
+
+def hash_explanation(explanation: dict) -> str:
+    """Empreinte de l'explication remise au clinicien."""
+    return hash_json(explanation)
+
+
 def load_npz(path: str | Path) -> NamedParams:
     with np.load(path) as data:
         return {k: data[k] for k in data.files}

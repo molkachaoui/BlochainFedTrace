@@ -66,7 +66,7 @@ def test_federation_apprend_appelle_le_hook_et_sauvegarde():
 
     clinics = ["clinic_A", "clinic_B", "clinic_C"]
     assert hook.calls[0] == ("contributions", 1, clinics)
-    assert hook.calls[1] == ("model", 1, "fedavg", clinics, [], ["accuracy", "distances", "f1", "loss"])
+    assert hook.calls[1] == ("model", 1, "fedavg", clinics, [], ["accuracy", "distances", "eval_set", "f1", "loss", "suspects"])
     assert len(hook.calls) == 6  # 2 appels par round, contributions AVANT modèle
 
     for r in range(4):

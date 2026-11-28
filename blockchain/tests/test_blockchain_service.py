@@ -43,6 +43,8 @@ class _FakeGateway(BaseHTTPRequestHandler):
             return self._send(409, {"error": f"DUPLICATE: {kind} {key}"})
         if kind == "model" and rec["parent_model_hash"] and ("model", rec["parent_model_hash"]) not in self.state:
             return self._send(400, {"error": "INVALID: parent"})
+        if kind == "diagnosis" and ("model", rec["model_hash"]) not in self.state:
+            return self._send(400, {"error": "INVALID: modèle non certifié"})
         tx = uuid.uuid4().hex
         self.state[(kind, key)] = {"kind": kind, "key": key, "payload": rec, "tx_id": tx,
                                    "submitter_msp": CLINIC_MSP.get(rec.get("clinic_id"), "Org1MSP")}
@@ -117,6 +119,11 @@ def test_provenance_chain(ledger):
 
 
 def test_diagnosis_and_history(ledger):
+    with pytest.raises(ValueError):   # diagnostic sur un modèle non ancré : refusé
+        ledger.register_diagnosis(DiagnosisRecord(
+            diagnosis_id="d/0", model_hash="m0", explanation_hash="e1", clinic_id="clinic_B",
+            case_pseudonym="cas-41", probability=0.5))
+    ledger.register_global_model(model("m0", None, 0))
     rec = DiagnosisRecord(diagnosis_id="d/1", model_hash="m0", explanation_hash="e1",
                           clinic_id="clinic_B", case_pseudonym="cas-42", probability=0.91)
     ledger.register_diagnosis(rec)

@@ -67,10 +67,20 @@ class LocalLedger(LedgerService):
     def register_contribution(self, rec: ContributionRecord) -> TxReceipt:
         return self._append("contribution", rec.update_hash, rec.model_dump(mode="json"))
 
+    def _has(self, kind: str, key: str) -> bool:
+        return any(b["kind"] == kind and b["key"] == key for b in self._blocks())
+
+    # Mêmes règles que le chaincode Fabric (blockchain/contracts/fedtrace).
     def register_global_model(self, rec: GlobalModelRecord) -> TxReceipt:
+        self._check_online()
+        if rec.parent_model_hash and not self._has("model", rec.parent_model_hash):
+            raise ValueError(f"INVALID: modèle parent non ancré {rec.parent_model_hash}")
         return self._append("model", rec.model_hash, rec.model_dump(mode="json"))
 
     def register_diagnosis(self, rec: DiagnosisRecord) -> TxReceipt:
+        self._check_online()
+        if not self._has("model", rec.model_hash):
+            raise ValueError(f"INVALID: modèle non certifié {rec.model_hash}")
         return self._append("diagnosis", rec.diagnosis_id, rec.model_dump(mode="json"))
 
     # ---- lectures ----

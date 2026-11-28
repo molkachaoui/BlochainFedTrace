@@ -2,6 +2,10 @@
 
 La stratégie d'agrégation appelle on_contributions AVANT d'agréger et
 on_global_model APRÈS. NoOpHook = configuration « fédération seule ».
+
+Optionnel (D8) : si le hook possède une méthode on_initial_model(params),
+le serveur l'appelle une fois avec le modèle initial (round 0), avant le
+premier round, pour que la provenance remonte jusqu'à lui.
 """
 from typing import Protocol
 

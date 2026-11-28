@@ -107,6 +107,16 @@ def macro_f1(y_true: np.ndarray, y_pred: np.ndarray, n_classes: int = len(CLASSE
     return float(np.mean(scores))
 
 
+def predict_proba(params: NamedParams, X: np.ndarray) -> np.ndarray:
+    """Probabilités des classes (softmax) pour des patients déjà nettoyés."""
+    model = DiagnosisMLP()
+    set_params(model, params)
+    model.eval()
+    with torch.no_grad():
+        logits = model(torch.as_tensor(np.atleast_2d(X), dtype=torch.float32))
+        return torch.softmax(logits, dim=1).numpy()
+
+
 def evaluate(model: nn.Module, X: np.ndarray, y: np.ndarray) -> dict:
     """Perte, accuracy et F1 macro sur un jeu de test."""
     model.eval()

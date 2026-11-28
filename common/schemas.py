@@ -19,7 +19,8 @@ class ContributionRecord(BaseModel):
     clinic_id: str                                        # ex. "clinic_A"
     update_hash: str                                      # SHA-256 hex de la mise à jour
     num_samples: int                                      # volume déclaré
-    privacy_params: dict = Field(default_factory=dict)    # ex. {"dp": False}
+    privacy_params: dict = Field(default_factory=dict)    # ex. {"method": "simulation", "dp": False}
+    update_ref: Optional[str] = None                      # ex. "storage://rounds/r001/clinic_A_update.npz"
     timestamp: datetime = Field(default_factory=now_utc)
 
 
@@ -28,10 +29,11 @@ class GlobalModelRecord(BaseModel):
     round_id: int
     model_hash: str
     parent_model_hash: Optional[str]      # None pour le modèle initial
-    strategy: str                         # "fedavg" | "trimmed_mean" | "krum" | "init"
+    strategy: str                         # "fedavg" | "median" | "trimmed_mean" | "krum" | "init"
     accepted: list[str]                   # update_hash des contributions retenues
     rejected: list[str]                   # update_hash des contributions écartées
     metrics: dict                         # ex. {"accuracy": 0.87, "f1": 0.82}
+    model_ref: Optional[str] = None       # ex. "storage://rounds/r001/global_model.npz"
     timestamp: datetime = Field(default_factory=now_utc)
 
 
@@ -43,7 +45,8 @@ class DiagnosisRecord(BaseModel):
     clinic_id: str
     case_pseudonym: str                   # jamais une identité réelle
     probability: float
-    validation_status: Literal["pending", "validated", "rejected"] = "pending"
+    # "certified" : le modèle utilisé était certifié au moment du diagnostic (D8).
+    validation_status: Literal["pending", "certified", "validated", "rejected"] = "pending"
     timestamp: datetime = Field(default_factory=now_utc)
 
 

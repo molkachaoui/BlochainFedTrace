@@ -21,7 +21,7 @@ import json
 
 from common import paths
 from common.hooks import AnchoringHook, NoOpHook
-from federated_learning.aggregation import aggregate, update_distances
+from federated_learning.aggregation import aggregate, flag_outliers, update_distances
 from federated_learning.dataset import load_clinic_datasets
 from federated_learning.hospital_client import HospitalClient
 from federated_learning.model import NamedParams, create_model, get_params
@@ -56,6 +56,8 @@ def run_federation(
                 **federated_evaluate(clients, global_params)}]
     if save:
         save_npz(paths.global_model_path(0), global_params)
+    if hasattr(hook, "on_initial_model"):   # optionnel (common/hooks.py, D8)
+        hook.on_initial_model(global_params)
 
     for round_id in range(1, n_rounds + 1):
         updates = {c.clinic_id: c.fit(global_params, round_id) for c in clients}
@@ -69,8 +71,10 @@ def run_federation(
         # Distance de chaque clinique à la médiane des contributions : ancrée avec
         # le modèle, elle permet à l'audit de repérer une clinique aberrante,
         # quelle que soit la stratégie (D5, D7).
+        distances = update_distances(updates)
         metrics = {**federated_evaluate(clients, global_params),
-                   "distances": update_distances(updates)}
+                   "eval_set": "test des 3 cliniques (20 %), moyenne pondérée",
+                   "distances": distances, "suspects": flag_outliers(distances)}
         if save:
             save_npz(paths.global_model_path(round_id), global_params)
             paths.metrics_path(round_id).write_text(json.dumps(metrics), encoding="utf-8")
@@ -79,6 +83,11 @@ def run_federation(
         history.append({"round": round_id, "strategy": strategy,
                         "accepted": result.accepted, "rejected": result.rejected, **metrics})
     return history
+
+
+def privacy_parameters(clients: list[HospitalClient]) -> dict[str, dict]:
+    """clinic_id -> paramètres de confidentialité déclarés (pour l'agent d'ancrage)."""
+    return {c.clinic_id: dict(c.privacy_parameters) for c in clients}
 
 
 def build_clients(mode: str = "iid", attack: dict[str, str] | None = None,
@@ -109,11 +118,19 @@ def make_flower_strategy(strategy: str = "fedavg", hook: AnchoringHook | None = 
                 cid = fit_res.metrics.get("clinic_id", proxy.cid)
                 updates[cid] = (list_to_params(parameters_to_ndarrays(fit_res.parameters)),
                                 fit_res.num_examples)
+            for cid, (params, _) in updates.items():
+                save_npz(paths.update_path(server_round, cid), params)
             hook.on_contributions(server_round, updates)
             result = aggregate(updates, strategy)
             save_npz(paths.global_model_path(server_round), result.params)
+            # L'évaluation fédérée Flower arrive plus tard (aggregate_evaluate) :
+            # on ancre ici les métriques disponibles à la publication du modèle.
+            distances = update_distances(updates)
+            metrics = {"distances": distances, "suspects": flag_outliers(distances),
+                       "eval_set": "non évalué au moment de l'agrégation (Flower)"}
+            paths.metrics_path(server_round).write_text(json.dumps(metrics), encoding="utf-8")
             hook.on_global_model(server_round, result.params, strategy,
-                                 result.accepted, result.rejected, {})
+                                 result.accepted, result.rejected, metrics)
             return ndarrays_to_parameters(params_to_list(result.params)), {
                 "accepted": ",".join(result.accepted), "rejected": ",".join(result.rejected)}
 
@@ -133,7 +150,7 @@ def main(argv: list[str] | None = None) -> None:
     history = run_federation(build_clients(args.mode, attack), args.rounds, args.strategy)
     for h in history:
         print(f"round {h['round']:2d}  acc={h['accuracy']:.3f}  f1={h['f1']:.3f}"
-              f"  rejetées={h['rejected']}")
+              f"  rejetées={h['rejected']}  suspectes={h.get('suspects', [])}")
 
 
 if __name__ == "__main__":

@@ -58,3 +58,10 @@ def test_distances_reperent_la_clinique_aberrante():
     d = agg.update_distances(updates, res.params)
     assert max(d, key=d.get) == "clinic_C"
     assert d["clinic_C"] > 100 * d["clinic_A"]
+
+
+def test_flag_outliers_signale_la_clinique_aberrante():
+    from federated_learning.aggregation import flag_outliers
+    assert flag_outliers({"clinic_A": 1.5, "clinic_B": 1.4, "clinic_C": 300.0}) == ["clinic_C"]
+    assert flag_outliers({"clinic_A": 4.6, "clinic_B": 3.8, "clinic_C": 6.6}) == []   # non-IID honnête
+    assert flag_outliers({"clinic_A": 1.0, "clinic_B": 9.0}) == []                      # trop peu de cliniques

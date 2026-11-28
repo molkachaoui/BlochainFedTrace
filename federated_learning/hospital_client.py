@@ -37,6 +37,15 @@ class HospitalClient:
         self.attack = attack
         self.seed = seed
         self.model = create_model()
+        # Paramètres de confidentialité déclarés, ancrés avec chaque contribution.
+        # Ils décrivent le prototype : aucune confidentialité différentielle
+        # n'est appliquée (limite à déclarer dans le rapport).
+        self.privacy_parameters = {
+            "method": "simulation",
+            "differential_privacy": False,
+            "secure_aggregation": False,
+            "details": "entraînement local ; seuls les poids quittent la clinique, jamais les patients",
+        }
 
     @property
     def num_samples(self) -> int:

@@ -104,6 +104,25 @@ def update_distances(updates: Updates, reference: NamedParams | None = None) -> 
             for c, (p, _) in sorted(updates.items())}
 
 
+SUSPECT_FACTOR = 2.5
+
+
+def flag_outliers(distances: dict[str, float], factor: float = SUSPECT_FACTOR) -> list[str]:
+    """Cliniques suspectes : distance à la médiane > `factor` x la distance médiane.
+
+    Sert à l'audit quand la stratégie (médiane, FedAvg) ne désigne personne.
+    Seuil 2,5 choisi sur nos scénarios (docs/decisions.md, D8) : en non-IID
+    honnête le rapport max/médiane reste sous 2, une clinique qui envoie du
+    bruit dépasse 100, des étiquettes inversées dépassent 3 dès le round 3.
+    """
+    if len(distances) < 3:
+        return []
+    ref = float(np.median(list(distances.values())))
+    if ref <= 0:
+        return []
+    return sorted(c for c, d in distances.items() if d > factor * ref)
+
+
 STRATEGIES = {
     "fedavg": fedavg,
     "median": median,
