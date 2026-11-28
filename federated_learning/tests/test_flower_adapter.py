@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("torch")
 pytest.importorskip("flwr")
 
-from flwr.common import (Code, FitRes, Status, ndarrays_to_parameters,  # noqa: E402
+from flwr.common import (Code, EvaluateRes, FitRes, Status, ndarrays_to_parameters,  # noqa: E402
                          parameters_to_ndarrays)
 
 from federated_learning import model as m  # noqa: E402
@@ -53,7 +53,12 @@ def test_strategie_flower_krum_et_hook():
     strategy = make_flower_strategy("krum", hook=Hook())
     params, info = strategy.aggregate_fit(1, results, [])
     assert info["rejected"] == "clinic_C"
-    assert calls[0] == ("contributions", ["clinic_A", "clinic_B", "clinic_C"])
-    assert calls[1] == ("model", ["clinic_A", "clinic_B"], ["clinic_C"])
+    assert calls == [("contributions", ["clinic_A", "clinic_B", "clinic_C"])]   # AVANT agrégation
+    evals = [(SimpleNamespace(cid=c), EvaluateRes(status=Status(code=Code.OK, message=""), loss=0.4,
+                                                  num_examples=50, metrics={"accuracy": 0.9, "f1": 0.8}))
+             for c in ("clinic_A", "clinic_B", "clinic_C")]
+    loss, metrics = strategy.aggregate_evaluate(1, evals, [])
+    assert loss == 0.4 and metrics["accuracy"] == 0.9
+    assert calls[1] == ("model", ["clinic_A", "clinic_B"], ["clinic_C"])   # ancré avec ses métriques
     agg = parameters_to_ndarrays(params)
     assert np.abs(agg[0] - m.params_to_list(base)[0]).max() < 0.1

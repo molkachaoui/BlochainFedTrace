@@ -9,6 +9,7 @@
 | D5 | Plateforme blockchain : Hyperledger Fabric (voir analyse) | adoptée |
 | D6 | Jeu de données médical : synthétique (`federated_learning/dataset.py`) | adoptée |
 | D7 | Stratégie d'agrégation robuste : médiane coordonnée par coordonnée | adoptée |
+| D10 | Cliniques en processus distincts (Flower) ; panne réelle de Fabric testée | adoptée |
 | D9 | Stratégie robuste retenue : filtrage par la médiane (remplace D7 par défaut) | adoptée |
 | D8 | Compléments d'interface (champs facultatifs, hook initial, cliniques suspectes, règles du chaincode) | adoptée |
 
@@ -173,3 +174,14 @@ Résultats (10 rounds, `docs/resultats/resume.csv`) — accuracy au dernier roun
   et de l'attente du commit : sur une vraie fédération (rounds de plusieurs minutes),
   quelques secondes par round restent négligeables ; sur nos rounds simulés de < 1 s,
   elles ne le sont pas. À déclarer dans le rapport.
+
+## D10 — Processus distincts et panne réelle
+- `federated_learning/distributed.py` : 1 serveur Flower + 3 cliniques, chacune
+  dans son propre processus, qui ne charge que sa partition et ne transmet que
+  ses poids (gRPC). Dans ce mode, le modèle global est ancré dans
+  `aggregate_evaluate`, quand les cliniques l'ont évalué : ses métriques sont
+  celles du modèle publié, et il est ancré avant d'être redistribué.
+- `blockchain/fabric/outage_demo.py` : arrêt réel de l'orderer Fabric
+  (`docker stop`) après le round 1 ; les ancrages du round 2 partent en file,
+  sont rejoués après `docker start`, et la provenance reste complète
+  (`docs/resultats/panne_fabric.md`).

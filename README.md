@@ -12,7 +12,7 @@ cd C:\Users\DELL\OneDrive\Bureau\BlockChain
 .\setup.ps1 -Module federated_learning   # Membre 1
 .\setup.ps1 -Module blockchain           # Membre 2
 .\setup.ps1 -Module traceability         # Membre 3
-pytest                                   # 75 tests Python (1 sauté sans Fabric)
+pytest                                   # 76 tests Python (1 sauté sans Fabric)
 cd blockchain\contracts\fedtrace; npm test; cd ..\..\..   # 8 tests du chaincode
 ```
 
@@ -24,6 +24,8 @@ python -m dashboard                      # dashboard seul (registre local si Fab
 uvicorn backend.api:app --reload         # API REST, documentation sur /docs
 python -m traceability.measures --save docs/resultats   # mesures des 3 configurations
 python -m blockchain.fabric.demo_fabric --save docs/resultats   # transactions réelles Fabric
+python -m federated_learning.distributed demo --rounds 3          # 1 serveur + 3 cliniques, 4 processus
+python -m blockchain.fabric.outage_demo --save docs/resultats    # vraie panne : arrêt de l'orderer Fabric
 ```
 
 Les 5 scénarios obligatoires et l'endroit où les montrer : `docs/integration.md`.

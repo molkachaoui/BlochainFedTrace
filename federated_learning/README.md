@@ -11,6 +11,7 @@ blockchain : il appelle seulement un `AnchoringHook` (voir `common/hooks.py`).
 | `hospital_client.py` | Une clinique : entraînement local, attaques `noise` et `label_flip`, paramètres de confidentialité déclarés |
 | `aggregation.py` | FedAvg pondéré, filtrage par la médiane (D9, retenue), médiane (D7), trimmed mean, Krum ; distances à la médiane et cliniques suspectes |
 | `federated_server.py` | Orchestration des rounds, sauvegarde hors chaîne (`.npz`, `metrics.json`), adaptateur Flower |
+| `distributed.py` | Exécution réelle en 4 processus : serveur Flower + une clinique par processus (gRPC), ancrée par l'agent |
 | `experiments.py` | Scénarios normal / malveillant et comparaison des stratégies |
 
 ## Installer, lancer, tester

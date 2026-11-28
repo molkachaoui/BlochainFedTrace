@@ -115,15 +115,39 @@ def build_clients(mode: str = "iid", attack: dict[str, str] | None = None,
 
 def make_flower_strategy(strategy: str = "fedavg", hook: AnchoringHook | None = None,
                          **kwargs):
-    """Stratégie Flower qui délègue l'agrégation à `aggregate` et appelle le hook."""
+    """Stratégie Flower (exécution client / serveur réelle, une clinique par processus).
+
+    Même logique que run_federation :
+      aggregate_fit      : contributions sauvegardées puis hook.on_contributions
+                           AVANT l'agrégation, puis agrégation (aggregate) ;
+      aggregate_evaluate : les cliniques ont évalué le nouveau modèle global sur
+                           leurs patients de test ; ses métriques sont alors
+                           connues et hook.on_global_model l'ancre, AVANT qu'il
+                           soit distribué pour le round suivant.
+    Sans évaluation (fraction_evaluate=0), le modèle est ancré dès aggregate_fit.
+    """
     import flwr as fl
     from flwr.common import ndarrays_to_parameters, parameters_to_ndarrays
 
     from federated_learning.model import list_to_params, params_to_list
 
     hook = hook or NoOpHook()
+    kwargs.setdefault("on_fit_config_fn", lambda r: {"round_id": r})
+    deferred = kwargs.get("fraction_evaluate", 1.0) > 0
 
     class _Strategy(fl.server.strategy.FedAvg):
+        pending: dict = {}
+        history: list = []
+
+        def _publish(self, server_round, extra_metrics):
+            p = self.pending.pop(server_round)
+            metrics = {**extra_metrics, "distances": p["distances"], "suspects": p["suspects"]}
+            paths.metrics_path(server_round).write_text(json.dumps(metrics), encoding="utf-8")
+            hook.on_global_model(server_round, p["params"], strategy,
+                                 p["accepted"], p["rejected"], metrics)
+            self.history.append({"round": server_round, "accepted": p["accepted"],
+                                 "rejected": p["rejected"], **metrics})
+
         def aggregate_fit(self, server_round, results, failures):
             if not results:
                 return None, {}
@@ -137,16 +161,25 @@ def make_flower_strategy(strategy: str = "fedavg", hook: AnchoringHook | None = 
             hook.on_contributions(server_round, updates)
             result = aggregate(updates, strategy)
             save_npz(paths.global_model_path(server_round), result.params)
-            # L'évaluation fédérée Flower arrive plus tard (aggregate_evaluate) :
-            # on ancre ici les métriques disponibles à la publication du modèle.
             distances = update_distances(updates)
-            metrics = {"distances": distances, "suspects": flag_outliers(distances),
-                       "eval_set": "non évalué au moment de l'agrégation (Flower)"}
-            paths.metrics_path(server_round).write_text(json.dumps(metrics), encoding="utf-8")
-            hook.on_global_model(server_round, result.params, strategy,
-                                 result.accepted, result.rejected, metrics)
+            self.pending[server_round] = {"params": result.params, "accepted": result.accepted,
+                                          "rejected": result.rejected, "distances": distances,
+                                          "suspects": flag_outliers(distances)}
+            if not deferred:
+                self._publish(server_round, {"eval_set": "non évalué (Flower sans évaluation)"})
             return ndarrays_to_parameters(params_to_list(result.params)), {
                 "accepted": ",".join(result.accepted), "rejected": ",".join(result.rejected)}
+
+        def aggregate_evaluate(self, server_round, results, failures):
+            total = sum(r.num_examples for _, r in results) or 1
+            metrics = {"loss": round(sum(r.loss * r.num_examples for _, r in results) / total, 4)}
+            for key in ("accuracy", "f1"):
+                metrics[key] = round(sum(r.metrics.get(key, 0.0) * r.num_examples
+                                         for _, r in results) / total, 4)
+            metrics["eval_set"] = "test des 3 cliniques (20 %), moyenne pondérée, évalué par chaque clinique"
+            if server_round in self.pending:
+                self._publish(server_round, metrics)
+            return metrics["loss"], {k: v for k, v in metrics.items() if k != "eval_set"}
 
     return _Strategy(**kwargs)
 
