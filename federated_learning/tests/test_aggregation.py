@@ -50,3 +50,11 @@ def test_strategie_inconnue_ou_vide():
         agg.aggregate({"clinic_A": _upd(1.0)}, "autre")
     with pytest.raises(ValueError):
         agg.aggregate({}, "fedavg")
+
+
+def test_distances_reperent_la_clinique_aberrante():
+    updates = {"clinic_A": _upd(1.0), "clinic_B": _upd(1.2), "clinic_C": _upd(1000.0)}
+    res = agg.median(updates)
+    d = agg.update_distances(updates, res.params)
+    assert max(d, key=d.get) == "clinic_C"
+    assert d["clinic_C"] > 100 * d["clinic_A"]

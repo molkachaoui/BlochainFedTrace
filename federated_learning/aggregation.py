@@ -91,6 +91,19 @@ def krum(updates: Updates, f: int = 1) -> AggregationResult:
     return AggregationResult(_weighted_mean(updates, accepted), accepted, rejected)
 
 
+def update_distances(updates: Updates, reference: NamedParams | None = None) -> dict[str, float]:
+    """Distance euclidienne de chaque mise à jour à une référence (arrondie).
+
+    Par défaut la référence est la médiane des mises à jour : elle reste
+    honnête même quand la stratégie (FedAvg) a été tirée par le tricheur.
+    """
+    if reference is None:
+        reference = median(updates).params
+    ref = _flatten(reference)
+    return {c: round(float(np.linalg.norm(_flatten(p) - ref)), 4)
+            for c, (p, _) in sorted(updates.items())}
+
+
 STRATEGIES = {
     "fedavg": fedavg,
     "median": median,

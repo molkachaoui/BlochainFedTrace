@@ -21,7 +21,7 @@ import json
 
 from common import paths
 from common.hooks import AnchoringHook, NoOpHook
-from federated_learning.aggregation import aggregate
+from federated_learning.aggregation import aggregate, update_distances
 from federated_learning.dataset import load_clinic_datasets
 from federated_learning.hospital_client import HospitalClient
 from federated_learning.model import NamedParams, create_model, get_params
@@ -66,7 +66,11 @@ def run_federation(
 
         result = aggregate(updates, strategy)
         global_params = result.params
-        metrics = federated_evaluate(clients, global_params)
+        # Distance de chaque clinique à la médiane des contributions : ancrée avec
+        # le modèle, elle permet à l'audit de repérer une clinique aberrante,
+        # quelle que soit la stratégie (D5, D7).
+        metrics = {**federated_evaluate(clients, global_params),
+                   "distances": update_distances(updates)}
         if save:
             save_npz(paths.global_model_path(round_id), global_params)
             paths.metrics_path(round_id).write_text(json.dumps(metrics), encoding="utf-8")

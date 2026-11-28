@@ -105,3 +105,16 @@ def test_export_csv(tmp_path):
         assert sorted(ds.CLASSES.index(r["classe"]) for r in test) == sorted(
             data[clinic].y_test.tolist()
         )
+
+
+def test_mode_realiste_contient_des_cas_atypiques():
+    col = ds.FEATURES.index("anti_ccp")
+    X_easy, y_easy = ds.generate_synthetic(n_patients=3000, seed=11, missing_rate=0.0, realistic=False)
+    X_real, y_real = ds.generate_synthetic(n_patients=3000, seed=11, missing_rate=0.0, realistic=True)
+    pr = ds.CLASSES.index("polyarthrite_rhumatoide")
+    # PR séronégatives : anti-CCP bas, quasi absentes en mode « manuel ».
+    low_easy = np.mean(X_easy[y_easy == pr, col] < 20)
+    low_real = np.mean(X_real[y_real == pr, col] < 20)
+    assert low_real > low_easy + 0.15
+    # Environ 5 % d'erreurs de diagnostic : les classes ne sont pas identiques.
+    assert np.mean(y_easy != y_real) == pytest.approx(ds.LABEL_NOISE, abs=0.02)

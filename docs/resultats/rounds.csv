@@ -1,0 +1,100 @@
+scenario,strategy,round,accuracy,f1,rejected
+normal,fedavg,0,0.4883,0.2374,
+normal,fedavg,1,0.8733,0.8634,
+normal,fedavg,2,0.8867,0.8785,
+normal,fedavg,3,0.885,0.8769,
+normal,fedavg,4,0.8867,0.8765,
+normal,fedavg,5,0.88,0.8695,
+normal,fedavg,6,0.8867,0.879,
+normal,fedavg,7,0.8833,0.8735,
+normal,fedavg,8,0.8817,0.8748,
+normal,fedavg,9,0.8917,0.8834,
+normal,fedavg,10,0.8867,0.8778,
+normal,median,0,0.4883,0.2374,
+normal,median,1,0.8767,0.8648,
+normal,median,2,0.8833,0.8754,
+normal,median,3,0.8833,0.8754,
+normal,median,4,0.8767,0.8666,
+normal,median,5,0.8833,0.8733,
+normal,median,6,0.8833,0.8752,
+normal,median,7,0.89,0.8823,
+normal,median,8,0.8783,0.8716,
+normal,median,9,0.8867,0.8789,
+normal,median,10,0.885,0.8772,
+normal,krum,0,0.4883,0.2374,
+normal,krum,1,0.8833,0.8754,clinic_B
+normal,krum,2,0.8817,0.8729,clinic_C
+normal,krum,3,0.8783,0.869,clinic_C
+normal,krum,4,0.88,0.8714,clinic_C
+normal,krum,5,0.8817,0.8724,clinic_C
+normal,krum,6,0.8883,0.8808,clinic_C
+normal,krum,7,0.8883,0.88,clinic_C
+normal,krum,8,0.8783,0.8701,clinic_C
+normal,krum,9,0.895,0.8874,clinic_C
+normal,krum,10,0.8783,0.8678,clinic_C
+clinic_C envoie du bruit,fedavg,0,0.4883,0.2374,
+clinic_C envoie du bruit,fedavg,1,0.2467,0.1319,
+clinic_C envoie du bruit,fedavg,2,0.2467,0.1319,
+clinic_C envoie du bruit,fedavg,3,0.2667,0.1453,
+clinic_C envoie du bruit,fedavg,4,0.3767,0.2831,
+clinic_C envoie du bruit,fedavg,5,0.155,0.1363,
+clinic_C envoie du bruit,fedavg,6,0.4683,0.2373,
+clinic_C envoie du bruit,fedavg,7,0.2667,0.1482,
+clinic_C envoie du bruit,fedavg,8,0.2483,0.1757,
+clinic_C envoie du bruit,fedavg,9,0.275,0.2151,
+clinic_C envoie du bruit,fedavg,10,0.265,0.1391,
+clinic_C envoie du bruit,median,0,0.4883,0.2374,
+clinic_C envoie du bruit,median,1,0.875,0.8626,
+clinic_C envoie du bruit,median,2,0.8833,0.8756,
+clinic_C envoie du bruit,median,3,0.8833,0.8741,
+clinic_C envoie du bruit,median,4,0.8883,0.8803,
+clinic_C envoie du bruit,median,5,0.88,0.8707,
+clinic_C envoie du bruit,median,6,0.8883,0.8801,
+clinic_C envoie du bruit,median,7,0.8883,0.881,
+clinic_C envoie du bruit,median,8,0.88,0.8734,
+clinic_C envoie du bruit,median,9,0.8883,0.8802,
+clinic_C envoie du bruit,median,10,0.8833,0.8752,
+clinic_C envoie du bruit,krum,0,0.4883,0.2374,
+clinic_C envoie du bruit,krum,1,0.865,0.8513,clinic_C
+clinic_C envoie du bruit,krum,2,0.8783,0.87,clinic_C
+clinic_C envoie du bruit,krum,3,0.88,0.8707,clinic_C
+clinic_C envoie du bruit,krum,4,0.88,0.8707,clinic_C
+clinic_C envoie du bruit,krum,5,0.8817,0.8725,clinic_C
+clinic_C envoie du bruit,krum,6,0.89,0.8819,clinic_C
+clinic_C envoie du bruit,krum,7,0.8883,0.8806,clinic_C
+clinic_C envoie du bruit,krum,8,0.8783,0.8701,clinic_C
+clinic_C envoie du bruit,krum,9,0.8917,0.8838,clinic_C
+clinic_C envoie du bruit,krum,10,0.8833,0.8744,clinic_C
+clinic_C fausses étiquettes (non-IID),fedavg,0,0.4883,0.2218,
+clinic_C fausses étiquettes (non-IID),fedavg,1,0.27,0.1276,
+clinic_C fausses étiquettes (non-IID),fedavg,2,0.5083,0.3026,
+clinic_C fausses étiquettes (non-IID),fedavg,3,0.52,0.3072,
+clinic_C fausses étiquettes (non-IID),fedavg,4,0.5633,0.3288,
+clinic_C fausses étiquettes (non-IID),fedavg,5,0.5067,0.3022,
+clinic_C fausses étiquettes (non-IID),fedavg,6,0.535,0.3267,
+clinic_C fausses étiquettes (non-IID),fedavg,7,0.5467,0.3372,
+clinic_C fausses étiquettes (non-IID),fedavg,8,0.525,0.3355,
+clinic_C fausses étiquettes (non-IID),fedavg,9,0.5067,0.3443,
+clinic_C fausses étiquettes (non-IID),fedavg,10,0.5383,0.3923,
+clinic_C fausses étiquettes (non-IID),median,0,0.4883,0.2218,
+clinic_C fausses étiquettes (non-IID),median,1,0.2717,0.1137,
+clinic_C fausses étiquettes (non-IID),median,2,0.655,0.5613,
+clinic_C fausses étiquettes (non-IID),median,3,0.8667,0.6989,
+clinic_C fausses étiquettes (non-IID),median,4,0.8967,0.7138,
+clinic_C fausses étiquettes (non-IID),median,5,0.88,0.7129,
+clinic_C fausses étiquettes (non-IID),median,6,0.8817,0.7182,
+clinic_C fausses étiquettes (non-IID),median,7,0.8867,0.7141,
+clinic_C fausses étiquettes (non-IID),median,8,0.895,0.7225,
+clinic_C fausses étiquettes (non-IID),median,9,0.8817,0.7178,
+clinic_C fausses étiquettes (non-IID),median,10,0.8717,0.7139,
+clinic_C fausses étiquettes (non-IID),krum,0,0.4883,0.2218,
+clinic_C fausses étiquettes (non-IID),krum,1,0.8283,0.6908,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,2,0.8883,0.7183,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,3,0.87,0.7164,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,4,0.88,0.7108,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,5,0.8683,0.7104,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,6,0.8933,0.7235,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,7,0.895,0.7199,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,8,0.9017,0.7226,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,9,0.9033,0.7265,clinic_C
+clinic_C fausses étiquettes (non-IID),krum,10,0.86,0.7049,clinic_C

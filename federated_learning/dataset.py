@@ -88,6 +88,31 @@ _PROFILES = {
 }
 
 
+# Part des patients mal étiquetés (erreur de diagnostic), en mode réaliste.
+LABEL_NOISE = 0.05
+
+# Sous-groupes atypiques : (probabilité dans la classe, variables remplacées).
+# Ils rendent la tâche réaliste : un ANA positif existe chez des sujets sains,
+# un lupus peut être anti-dsDNA négatif, une PR peut être séronégative.
+_ATYPICAL = {
+    "sain": [
+        (0.15, {"ana_titre": (5.5, 1.2)}),                        # ANA faux positif
+        (0.10, {"crp": (12, 8), "vs": (28, 12)}),                  # inflammation banale
+    ],
+    "lupus": [
+        (0.30, {"anti_dsdna": (12, 10)}),                          # anti-dsDNA négatif
+        (0.35, {"c3": (1.1, 0.2), "c4": (0.22, 0.07)}),            # complément normal
+        (0.15, {"facteur_rhumatoide": (45, 30)}),                  # FR positif
+        (0.20, {"ana_titre": (5.5, 1.5), "vs": (20, 10)}),         # lupus débutant
+    ],
+    "polyarthrite_rhumatoide": [
+        (0.30, {"facteur_rhumatoide": (10, 8), "anti_ccp": (8, 8)}),  # séronégative
+        (0.20, {"ana_titre": (6.0, 1.4)}),                         # ANA positif
+        (0.25, {"crp": (6, 5), "vs": (18, 9)}),                    # PR peu active
+    ],
+}
+
+
 @dataclass
 class ClinicData:
     """Données d'une clinique, déjà nettoyées et séparées entraînement/test."""
@@ -104,9 +129,12 @@ def generate_synthetic(
     seed: int = 42,
     missing_rate: float = 0.02,
     class_weights: tuple[float, float, float] = (0.5, 0.25, 0.25),
+    realistic: bool = True,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Génère des patients fictifs bruts (avec valeurs manquantes).
 
+    realistic=True ajoute les cas atypiques de _ATYPICAL (classes qui se
+    chevauchent) ; realistic=False donne des profils « de manuel », faciles.
     Retourne X (n_patients, 10) en float32, pouvant contenir des NaN,
     et y (n_patients,) en int64, indices dans CLASSES.
     """
@@ -125,6 +153,18 @@ def generate_synthetic(
                 low, high = _BOUNDS[feature]
                 # Pas de valeur impossible (CRP négative, âge > 90…).
                 X[rows, col] = np.clip(rng.normal(mean, std, rows.size), low, high)
+        if realistic:
+            for proba, overrides in _ATYPICAL[class_name]:
+                sub = rows[rng.random(rows.size) < proba]
+                for feature, (mean, std) in overrides.items():
+                    low, high = _BOUNDS[feature]
+                    col = FEATURES.index(feature)
+                    X[sub, col] = np.clip(rng.normal(mean, std, sub.size), low, high)
+    if realistic:
+        # Erreurs de diagnostic : une petite part des étiquettes est fausse.
+        noisy = rng.random(n_patients) < LABEL_NOISE
+        shift = rng.integers(1, len(CLASSES), n_patients)
+        y = np.where(noisy, (y + shift) % len(CLASSES), y)
     # Valeurs manquantes aléatoires, comme dans un vrai dossier clinique.
     X[rng.random(X.shape) < missing_rate] = np.nan
     return X.astype(np.float32), y.astype(np.int64)

@@ -3,3 +3,4 @@ flwr>=1.8
 torch>=2.2
 pandas>=2.1
 scikit-learn>=1.4
+matplotlib>=3.8
