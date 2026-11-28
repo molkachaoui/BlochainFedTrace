@@ -24,6 +24,7 @@ Dans PowerShell, à la racine du projet :
 
 ```powershell
 cd blockchain\gateway; npm install; cd ..\..
+cd blockchain\contracts\fedtrace; npm install; cd ..\..\..
 ```
 
 ## Démarrer pour une démo
@@ -31,12 +32,12 @@ cd blockchain\gateway; npm install; cd ..\..
 1. Lancer Docker Desktop.
 2. Dans WSL Ubuntu :
    ```bash
-   cd /mnt/c/Users/DELL/OneDrive/Bureau/BlockChain/blockchain/fabric
+   cd /mnt/c/<chemin du dépôt>/blockchain/fabric    # ex. /mnt/c/Users/moi/BlochainFedTrace/blockchain/fabric
    bash fedtrace_network.sh up      # ~3 à 5 minutes
    ```
 3. Dans PowerShell, démarrer la passerelle :
    ```powershell
-   $env:FABRIC_TEST_NETWORK = "\\wsl.localhost\Ubuntu\home\molka_chaoui\fabric\fabric-samples\test-network"
+   $env:FABRIC_TEST_NETWORK = "\\wsl.localhost\Ubuntu\home\<utilisateur WSL>\fabric\fabric-samples\test-network"
    node blockchain\gateway\server.js
    ```
 4. Dans un autre PowerShell, basculer FedTrace sur Fabric :

@@ -23,6 +23,10 @@ if (@($peers).Count -lt 3) {
 
 $user = (wsl -d Ubuntu -- whoami | Select-Object -Last 1).Trim()
 $env:FABRIC_TEST_NETWORK = "\\wsl.localhost\Ubuntu\home\$user\fabric\fabric-samples\test-network"
+if (-not (Test-Path "$root\blockchain\gateway\node_modules")) {
+    Write-Host "Installation de la passerelle (npm install, une seule fois)..." -ForegroundColor Cyan
+    Push-Location "$root\blockchain\gateway"; npm install; Pop-Location
+}
 $gatewayUp = $false
 try { $gatewayUp = (Invoke-RestMethod http://localhost:3000/health -TimeoutSec 2).status -eq "ok" } catch {}
 if (-not $gatewayUp) {
