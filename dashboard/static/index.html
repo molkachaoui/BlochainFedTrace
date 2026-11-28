@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FedTrace</title>
+<style>
+:root{
+  --bg:#ffffff; --soft:#f7f8fa; --line:#e5e7eb; --line2:#d1d5db;
+  --text:#111827; --muted:#6b7280;
+  --blue:#2563eb; --blue-bg:#eff6ff; --green:#16a34a; --green-bg:#f0fdf4;
+  --orange:#ea580c; --orange-bg:#fff7ed; --red:#dc2626; --red-bg:#fef2f2;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+a{color:inherit;text-decoration:none}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+/* barre latérale */
+aside{border-right:1px solid var(--line);padding:20px 14px;position:sticky;top:0;height:100vh;background:var(--bg)}
+.brand{font-size:20px;font-weight:700;padding:0 10px 2px;color:var(--blue)}
+.brand-sub{font-size:12px;color:var(--muted);padding:0 10px 18px;border-bottom:1px solid var(--line);margin-bottom:12px}
+nav .sec{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:12px 10px 4px}
+nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:#374151;font-weight:500}
+nav a:hover{background:var(--soft)}
+nav a.active{background:var(--blue-bg);color:var(--blue)}
+.sw{width:8px;height:8px;border-radius:50%;background:var(--line2);flex:none}
+.sw.ok{background:var(--green)} .sw.bad{background:var(--red)} .sw.busy{background:var(--orange)}
+/* contenu */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 28px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{margin:0;font-size:20px}
+.top .crumb{font-size:12px;color:var(--muted)}
+.status{display:flex;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12px;color:#374151;background:var(--bg)}
+.content{padding:22px 28px 48px;display:grid;gap:18px}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:var(--bg)}
+.card h2{margin:0 0 4px;font-size:15px}
+.card .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
+.row{display:grid;gap:18px}
+.r2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.r4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.r12{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+@media(max-width:1000px){.r2,.r3,.r4,.r12{grid-template-columns:1fr}.app{grid-template-columns:1fr}aside{position:static;height:auto}}
+.kpi .v{font-size:26px;font-weight:700;line-height:1.2}
+.kpi .l{color:var(--muted);font-size:12px}
+.blue{color:var(--blue)} .green{color:var(--green)} .orange{color:var(--orange)} .red{color:var(--red)} .muted{color:var(--muted)}
+.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:12px}
+/* formulaire */
+.form{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.form label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+select,input{border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:14px;background:#fff;color:var(--text);min-width:170px}
+button{border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.secondary{background:#fff;color:var(--blue)}
+button.danger{background:var(--red);border-color:var(--red)}
+/* tableaux */
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--soft)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
+.tag.blue{background:var(--blue-bg)} .tag.green{background:var(--green-bg)} .tag.orange{background:var(--orange-bg)} .tag.red{background:var(--red-bg)} .tag.gray{background:var(--soft);color:var(--muted)}
+.alert{border-radius:10px;padding:12px 14px;font-size:13px}
+.alert.red{background:var(--red-bg);border:1px solid #fecaca;color:#7f1d1d}
+.alert.green{background:var(--green-bg);border:1px solid #bbf7d0;color:#14532d}
+.alert.blue{background:var(--blue-bg);border:1px solid #bfdbfe;color:#1e3a8a}
+/* journal */
+.log{max-height:340px;overflow:auto;display:grid;gap:0}
+.ev{display:grid;grid-template-columns:64px 10px minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.ev .t{color:var(--muted);font-size:12px}
+.ev .d{width:10px;height:10px;border-radius:50%;margin-top:5px}
+.d.recv{background:var(--blue)} .d.train{background:#9ca3af} .d.send{background:var(--orange)} .d.chain,.d.done{background:var(--green)} .d.agg{background:var(--blue)}
+/* barres de classes */
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg text{font-family:inherit}
+.card > svg{display:block;max-width:860px;margin:0 auto}
+.empty{color:var(--muted);font-size:13px;padding:8px 0}
+.verdict{border-radius:10px;padding:14px;border:1px solid var(--line)}
+.verdict.ok{background:var(--green-bg);border-color:#bbf7d0}
+.verdict.ko{background:var(--red-bg);border-color:#fecaca}
+.verdict b{display:block;font-size:17px;margin:2px 0 4px}
+.chainview{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chainview .m{border:1px solid var(--line2);border-radius:8px;padding:6px 10px;font-size:12px;background:#fff}
+
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:38px;height:38px;flex:none}
+nav a .ic{width:18px;height:18px;flex:none;color:#64748b}
+nav a.active .ic{color:var(--blue)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;align-items:center;padding:26px 28px;border-radius:18px;border:1px solid #dbeafe;
+  background:linear-gradient(120deg,#eff6ff 0%,#ffffff 50%,#f0fdf4 100%);overflow:hidden}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:700}
+.hero h2{font-size:28px;line-height:1.2;margin:8px 0 10px;letter-spacing:-.01em}
+.hero p{color:#374151;margin:0 0 16px;max-width:470px;font-size:15px}
+.facts{display:flex;gap:10px;flex-wrap:wrap}
+.fact{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:12px;color:var(--muted)}
+.fact b{display:block;font-size:18px;color:var(--text)}
+.ecg{stroke-dasharray:900;stroke-dashoffset:900;animation:ecg 3.4s linear infinite}
+@keyframes ecg{to{stroke-dashoffset:0}}
+.cbanner{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:22px;align-items:center;padding:18px 26px;border-radius:18px;border:1px solid var(--line);overflow:hidden;position:relative}
+.cbanner h2{font-size:26px;margin:0;letter-spacing:-.01em}
+.cbanner .place{font-size:15px;color:#374151;margin-top:2px}
+.cbanner .meta{color:var(--muted);font-size:12px;margin-top:8px}
+.cbanner .badges{display:grid;gap:8px;justify-items:end}
+.people{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:4px 3px;margin-top:12px}
+.people svg{width:100%;height:auto;display:block}
+.blockart{overflow-x:auto;padding:4px 0 2px}
+@media(max-width:1000px){.hero,.cbanner{grid-template-columns:1fr}.cbanner .badges{justify-items:start}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#2563eb"/><path d="M16 9h8v7h7v8h-7v7h-8v-7H9v-8h7z" fill="#fff" opacity=".95"/><path d="M4 29h8l2.5-5 3.5 9 3-13 2.5 9H36" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>FedTrace</div>
+    <div class="brand-sub">Apprentissage fédéré tracé par blockchain</div>
+    <nav>
+      <a href="#/" data-page="home"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="sw" id="nav-home" style="order:9;margin-left:auto"></span>Vue d'ensemble</a>
+      <div class="sec">Cliniques</div>
+      <a href="#/clinique/clinic_A" data-page="clinic_A"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 21V8l8-4 8 4v13z"/><path d="M12 8v6M9 11h6M10 21v-4h4v4"/></svg><span class="sw" id="nav-clinic_A" style="order:9;margin-left:auto"></span>Clinique A</a>
+      <a href="#/clinique/clinic_B" data-page="clinic_B"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 21V8l8-4 8 4v13z"/><path d="M12 8v6M9 11h6M10 21v-4h4v4"/></svg><span class="sw" id="nav-clinic_B" style="order:9;margin-left:auto"></span>Clinique B</a>
+      <a href="#/clinique/clinic_C" data-page="clinic_C"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 21V8l8-4 8 4v13z"/><path d="M12 8v6M9 11h6M10 21v-4h4v4"/></svg><span class="sw" id="nav-clinic_C" style="order:9;margin-left:auto"></span>Clinique C</a>
+      <div class="sec">Infrastructure</div>
+      <a href="#/serveur" data-page="server"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01"/></svg><span class="sw" id="nav-server" style="order:9;margin-left:auto"></span>Serveur fédéré</a>
+      <a href="#/blockchain" data-page="chain"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="8" width="8" height="8" rx="2"/><rect x="13.5" y="8" width="8" height="8" rx="2"/><path d="M10.5 12h3"/></svg><span class="sw" id="nav-chain" style="order:9;margin-left:auto"></span>Blockchain</a>
+    </nav>
+  </aside>
+  <div>
+    <div class="top">
+      <div><div class="crumb" id="crumb">FedTrace</div><h1 id="title">Vue d'ensemble</h1></div>
+      <div class="status">
+        <span class="chip"><span class="sw" id="ledgerDot"></span><span id="ledgerTxt">Registre…</span></span>
+        <span class="chip"><span class="sw" id="runDot"></span><span id="runTxt">Prêt</span></span>
+      </div>
+    </div>
+    <div class="content" id="page"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const CL = ["clinic_A", "clinic_B", "clinic_C"];
+const NAME = { clinic_A: "Clinique A", clinic_B: "Clinique B", clinic_C: "Clinique C" };
+const INFO = {
+  clinic_A: { place: "Clinique des Oliviers", site: "Site nord", color: "#0d9488" },
+  clinic_B: { place: "Clinique du Lac", site: "Site centre", color: "#d97706" },
+  clinic_C: { place: "Clinique des Jasmins", site: "Site sud", color: "#7c3aed" },
+};
+const colorOf = (c) => ((S.clinics || {})[c] && S.clinics[c].malicious ? "#dc2626" : INFO[c].color);
+
+/* bâtiment de clinique dessiné : tour avec croix, façade, fenêtres, porte */
+function hospital(x, y, w, color, label, sub) {
+  const tw = w * 0.34, tx = (w - tw) / 2;
+  let win = "";
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+    if (r === 1 && (i === 1 || i === 2)) continue;
+    win += `<rect x="${w * 0.1 + i * w * 0.21}" y="${w * 0.36 + r * w * 0.17}" width="${w * 0.12}" height="${w * 0.1}" rx="1.5" fill="${color}" opacity=".22"/>`;
+  }
+  const c = w / 2, a = w * 0.03, b = w * 0.07;
+  return `<g transform="translate(${x},${y})">
+    <rect x="${tx}" y="0" width="${tw}" height="${w * 0.3}" rx="${w * 0.04}" fill="${color}"/>
+    <path d="M${c - a} ${w * 0.05}h${2 * a}v${b}h${b}v${2 * a}h${-b}v${b}h${-2 * a}v${-b}h${-b}v${-2 * a}h${b}z" fill="#fff"/>
+    <rect x="0" y="${w * 0.26}" width="${w}" height="${w * 0.62}" rx="${w * 0.05}" fill="#fff" stroke="${color}" stroke-width="2"/>
+    ${win}
+    <rect x="${c - w * 0.09}" y="${w * 0.62}" width="${w * 0.18}" height="${w * 0.26}" rx="2" fill="${color}" opacity=".85"/>
+    ${label ? `<text x="${c}" y="${w * 1.04}" text-anchor="middle" font-size="${w * 0.11}" font-weight="600" fill="#111827">${label}</text>` : ""}
+    ${sub ? `<text x="${c}" y="${w * 1.17}" text-anchor="middle" font-size="${w * 0.085}" fill="#6b7280">${sub}</text>` : ""}
+  </g>`;
+}
+
+/* illustration d'accueil : 3 cliniques, serveur, chaîne de blocs, tracé ECG */
+function heroArt() {
+  const running = S.status === "running";
+  const xs = [30, 215, 400], w = 120;
+  let g = "";
+  xs.forEach((x, i) => {
+    g += `<path d="M${x + w / 2} 150 C ${x + w / 2} 112, 290 124, 290 94" fill="none" stroke="${colorOf(CL[i])}" stroke-width="1.8" stroke-dasharray="5 5" opacity=".75"/>`;
+  });
+  g += `<rect x="232" y="34" width="116" height="58" rx="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+        <rect x="248" y="47" width="84" height="10" rx="3" fill="#2563eb" opacity=".15"/><rect x="248" y="63" width="84" height="10" rx="3" fill="#2563eb" opacity=".15"/>
+        <circle cx="256" cy="52" r="2.2" fill="#2563eb"/><circle cx="256" cy="68" r="2.2" fill="#2563eb"/>
+        <text x="290" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="#1e3a8a">Serveur fédéré</text>`;
+  g += `<path d="M348 63 H 392" stroke="#16a34a" stroke-width="2" fill="none"/>`;
+  for (let i = 0; i < 4; i++) {
+    const bx = 394 + i * 42;
+    g += `<rect x="${bx}" y="47" width="30" height="32" rx="7" fill="${i === 3 && running ? "#16a34a" : "#f0fdf4"}" stroke="#16a34a" stroke-width="2"/>`;
+    if (i < 3) g += `<path d="M${bx + 30} 63 h12" stroke="#16a34a" stroke-width="2"/>`;
+  }
+  g += `<text x="474" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="#14532d">Hyperledger Fabric</text>`;
+  g += `<path class="ecg" d="M0 134 H60 l8 -16 l9 30 l8 -36 l7 22 H200 l8 -16 l9 30 l8 -36 l7 22 H385 l8 -16 l9 30 l8 -36 l7 22 H560" fill="none" stroke="#16a34a" stroke-width="2" stroke-linejoin="round" opacity=".5"/>`;
+  xs.forEach((x, i) => { g += hospital(x, 150, w, colorOf(CL[i]), NAME[CL[i]], INFO[CL[i]].place); });
+  return `<svg viewBox="0 0 560 300" width="100%" role="img" aria-label="Trois cliniques reliées au serveur fédéré et à la blockchain">${g}</svg>`;
+}
+
+/* pictogrammes : 60 silhouettes colorées selon le diagnostic */
+function people(cls) {
+  const keys = Object.keys(CLASS_LABEL), totalN = keys.reduce((a, k) => a + (cls[k] || 0), 0) || 1, N = 60;
+  const counts = keys.map((k) => Math.round(((cls[k] || 0) / totalN) * N));
+  counts[0] += N - counts.reduce((a, b) => a + b, 0);
+  let out = "";
+  keys.forEach((k, i) => {
+    for (let j = 0; j < counts[i]; j++) out += `<svg viewBox="0 0 10 14" aria-hidden="true"><circle cx="5" cy="3" r="2.6" fill="${CLASS_COLOR[k]}"/><path d="M1 13.5Q1 6.6 5 6.6T9 13.5z" fill="${CLASS_COLOR[k]}"/></svg>`;
+  });
+  return `<div class="people">${out}</div>`;
+}
+
+/* bandeau illustré en tête de chaque page clinique */
+function clinicBanner(c, k) {
+  const col = colorOf(c);
+  const st = /ancr/.test(k.status) ? "green" : /entra|envoy|signature/.test(k.status) ? "orange" : "gray";
+  return `<div class="cbanner" style="background:linear-gradient(110deg, ${col}18 0%, #ffffff 62%)">
+    <svg viewBox="0 0 140 116" width="150" aria-hidden="true">${hospital(10, 6, 120, col, "", "")}</svg>
+    <div><div class="eyebrow" style="color:${col}">${INFO[c].site} · ${k.msp}</div>
+      <h2>${NAME[c]}</h2><div class="place">${INFO[c].place}</div>
+      <div class="meta">Pair Fabric <span class="mono">${k.peer}</span> · ${k.samples + k.test_samples} patients, qui ne quittent jamais la clinique</div></div>
+    <div class="badges"><span class="tag ${k.malicious ? "red" : "green"}" style="font-size:13px;padding:5px 12px">${k.malicious ? "Clinique malveillante" : "Clinique honnête"}</span>
+      <span class="tag ${st}" style="font-size:12px;padding:4px 10px">${esc(k.status)}</span></div>
+    <svg viewBox="0 0 600 30" preserveAspectRatio="none" style="position:absolute;left:0;bottom:0;width:100%;height:24px;opacity:.35" aria-hidden="true"><path class="ecg" d="M0 20 H140 l6 -12 l7 20 l6 -24 l5 16 H360 l6 -12 l7 20 l6 -24 l5 16 H600" fill="none" stroke="${col}" stroke-width="1.6"/></svg>
+  </div>`;
+}
+
+/* derniers blocs dessinés, reliés par des maillons */
+function blockArt(blocks) {
+  const last = blocks.slice(-7);
+  if (!last.length) return `<div class="empty">Aucun bloc pour l'instant.</div>`;
+  const BW = 128, GAP = 34, W = last.length * BW + (last.length - 1) * GAP + 8;
+  let g = "";
+  last.forEach((b, i) => {
+    const x = 4 + i * (BW + GAP), col = b.kind === "model" ? "#2563eb" : b.clinic ? colorOf(b.clinic) : "#ea580c";
+    g += `<rect x="${x}" y="6" width="${BW}" height="92" rx="12" fill="#fff" stroke="${col}" stroke-width="1.6"/>
+      <path d="M${x} 18 a12 12 0 0 1 12 -12 h${BW - 24} a12 12 0 0 1 12 12 v10 h-${BW} z" fill="${col}"/>
+      <text x="${x + 12}" y="23" font-size="11" font-weight="700" fill="#fff">BLOC ${b.n + 1}</text>
+      <text x="${x + BW - 12}" y="23" text-anchor="end" font-size="10" fill="#fff">round ${b.round}</text>
+      <text x="${x + 12}" y="50" font-size="12" font-weight="600" fill="#111827">${b.kind === "model" ? "Modèle global" : NAME[b.clinic] || "Contribution"}</text>
+      <text x="${x + 12}" y="68" font-size="10" fill="#6b7280" font-family="Consolas,monospace">${(b.key || "").slice(0, 14)}…</text>
+      <text x="${x + 12}" y="86" font-size="10" fill="#6b7280">signé ${b.signer}</text>`;
+    if (i < last.length - 1) {
+      const lx = x + BW + 4;
+      g += `<rect x="${lx}" y="45" width="16" height="12" rx="6" fill="none" stroke="#94a3b8" stroke-width="2"/><rect x="${lx + 10}" y="45" width="16" height="12" rx="6" fill="none" stroke="#94a3b8" stroke-width="2"/>`;
+    }
+  });
+  return `<div class="blockart"><svg viewBox="0 0 ${W} 104" width="${W}" style="max-width:none" role="img" aria-label="Derniers blocs ancrés">${g}</svg></div>`;
+}
+
+const CLASS_LABEL = { sain: "Sain", lupus: "Lupus", polyarthrite_rhumatoide: "Polyarthrite rhumatoïde" };
+const CLASS_COLOR = { sain: "#16a34a", lupus: "#2563eb", polyarthrite_rhumatoide: "#ea580c" };
+const STRAT = { median: "Médiane", fedavg: "FedAvg", krum: "Krum", init: "Initial" };
+const ATTACK = { noise: "envoie des poids aléatoires", label_flip: "s'entraîne avec de fausses étiquettes" };
+const short = (h, n = 12) => (h ? h.slice(0, n) + "…" : "—");
+const pct = (x) => (x == null ? "—" : (x * 100).toFixed(1) + " %");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let S = { status: "prêt" }, LEDGER = null, chainFilter = "all";
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(b.detail || r.statusText);
+  return b;
+}
+
+/* ---------- graphiques SVG ---------- */
+function lineChart(series, total, { h = 230, yLabel = "accuracy" } = {}) {
+  const W = 640, H = h, L = 46, R = 14, T = 12, B = 28;
+  const x = (r) => L + (r / Math.max(total, 1)) * (W - L - R);
+  const y = (a) => T + (1 - a) * (H - T - B);
+  let g = "";
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f3"/>`;
+    g += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7280">${v * 100} %</text>`;
+  }
+  for (let r = 0; r <= total; r++) g += `<text x="${x(r)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6b7280">${r}</text>`;
+  g += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#d1d5db"/>`;
+  for (const s of series) {
+    const pts = s.points.filter((p) => p.v != null);
+    if (!pts.length) continue;
+    const d = pts.map((p) => `${x(p.r)},${y(p.v)}`).join(" ");
+    g += `<polyline points="${d}" fill="none" stroke="${s.color}" stroke-width="2.5" ${s.dash ? 'stroke-dasharray="6 5"' : ""}/>`;
+    pts.forEach((p) => { g += `<circle cx="${x(p.r)}" cy="${y(p.v)}" r="3.5" fill="#fff" stroke="${s.color}" stroke-width="2"/>`; });
+  }
+  const legend = series.map((s) => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${yLabel}">${g}</svg><div class="legend">${legend}</div>`;
+}
+
+function networkSvg() {
+  const running = S.status === "running";
+  const clinics = S.clinics || {};
+  const col = (c) => (clinics[c] && clinics[c].malicious ? "#dc2626" : "#2563eb");
+  const stroke = running ? "#2563eb" : "#d1d5db";
+  let g = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${stroke}"/></marker>
+    <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${running ? "#16a34a" : "#d1d5db"}"/></marker></defs>`;
+  CL.forEach((c, i) => {
+    const yy = 20 + i * 78, st = (clinics[c] || {}).status || "en attente";
+    g += `<a href="#/clinique/${c}"><rect x="10" y="${yy}" width="210" height="62" rx="10" fill="#fff" stroke="${col(c)}" stroke-width="${clinics[c] && clinics[c].malicious ? 2 : 1.2}"/>
+      <text x="26" y="${yy + 25}" font-size="14" font-weight="600" fill="#111827">${NAME[c]}</text>
+      <text x="26" y="${yy + 45}" font-size="12" fill="#6b7280">${esc(st)}</text></a>`;
+    g += `<path d="M220 ${yy + 31} L 330 125" stroke="${stroke}" stroke-width="1.6" fill="none" marker-end="url(#ar)" marker-start="url(#ar)"/>`;
+  });
+  g += `<a href="#/serveur"><rect x="335" y="90" width="190" height="72" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="430" y="120" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Serveur fédéré</text>
+    <text x="430" y="142" text-anchor="middle" font-size="12" fill="#6b7280">${esc(S.phase || "en attente")}</text></a>`;
+  g += `<path d="M525 126 L 610 126" stroke="${running ? "#16a34a" : "#d1d5db"}" stroke-width="1.6" marker-end="url(#arg)"/>`;
+  g += `<a href="#/blockchain"><rect x="615" y="90" width="190" height="72" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.4"/>
+    <text x="710" y="120" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Hyperledger Fabric</text>
+    <text x="710" y="142" text-anchor="middle" font-size="12" fill="#6b7280">${(S.blocks || []).length} transactions</text></a>`;
+  g += `<text x="275" y="250" text-anchor="middle" font-size="11" fill="#6b7280">poids du modèle, jamais de patients</text>`;
+  g += `<text x="568" y="115" text-anchor="middle" font-size="11" fill="#6b7280">empreintes</text>`;
+  return `<svg viewBox="0 0 820 260" width="100%" role="img" aria-label="Réseau FedTrace">${g}</svg>`;
+}
+
+/* ---------- utilitaires ---------- */
+function suspect() {
+  const rs = (S.rounds || []).filter((r) => Object.keys(r.distances || {}).length);
+  if (!rs.length) return null;
+  const d = rs[rs.length - 1].distances, vals = Object.values(d).sort((a, b) => a - b);
+  const top = Object.keys(d).reduce((a, b) => (d[a] > d[b] ? a : b));
+  return d[top] > 5 * (vals[Math.floor(vals.length / 2)] || 1e-9) ? top : null;
+}
+const total = () => (S.config && S.config.rounds) || 5;
+const lastRound = () => (S.rounds || [])[(S.rounds || []).length - 1];
+const events = (list) => list && list.length
+  ? `<div class="log">${list.slice().reverse().map((e) => `<div class="ev"><span class="t">${e.at}</span><span class="d ${e.kind}"></span><span>${esc(e.text)}</span></div>`).join("")}</div>`
+  : `<div class="empty">Aucun échange pour l'instant.</div>`;
+
+/* ---------- pages ---------- */
+function pageHome() {
+  const lr = lastRound(), sus = suspect(), cfg = S.config || {};
+  return `
+  <div class="hero">
+    <div><div class="eyebrow">Diagnostic des maladies auto-immunes</div>
+      <h2>Trois cliniques, un seul modèle, aucun dossier patient partagé</h2>
+      <p>Chaque clinique entraîne le modèle sur ses propres patients. Seuls les poids voyagent vers le serveur, et chaque contribution est signée puis ancrée dans Hyperledger Fabric.</p>
+      <div class="facts"><div class="fact"><b>3</b>cliniques</div><div class="fact"><b>${Object.values(S.clinics || {}).reduce((a, k) => a + k.samples + k.test_samples, 0) || 3000}</b>patients fictifs</div>
+        <div class="fact"><b>0</b>dossier partagé</div><div class="fact"><b>${(S.blocks || []).length}</b>blocs ancrés</div></div></div>
+    <div>${heroArt()}</div>
+  </div>
+  <div class="card">
+    <h2>Lancer une fédération</h2>
+    <p class="hint">Les trois cliniques entraînent le modèle chez elles ; seuls les poids voyagent, et chaque étape est ancrée dans la blockchain.</p>
+    <div class="form">
+      <label>Stratégie d'agrégation<select id="f-strategy">
+        <option value="median">Médiane (robuste)</option><option value="fedavg">FedAvg (moyenne)</option><option value="krum">Krum</option></select></label>
+      <label>Clinique malveillante<select id="f-malicious">
+        <option value="clinic_C">Clinique C</option><option value="clinic_B">Clinique B</option><option value="">Aucune</option></select></label>
+      <label>Attaque<select id="f-attack">
+        <option value="noise">Poids aléatoires</option><option value="label_flip">Fausses étiquettes</option></select></label>
+      <label>Rounds<input id="f-rounds" type="number" min="1" max="15" value="${cfg.rounds || 5}" style="min-width:90px"></label>
+      <button id="runBtn" ${S.status === "running" ? "disabled" : ""}>Lancer</button>
+    </div>
+    ${S.error ? `<div class="alert red" style="margin-top:12px">${esc(S.error)}</div>` : ""}
+  </div>
+  <div class="row r4">
+    <div class="card kpi"><div class="v">${S.round || 0} / ${total()}</div><div class="l">round</div></div>
+    <div class="card kpi"><div class="v blue">${pct(lr && lr.accuracy)}</div><div class="l">accuracy du modèle global</div></div>
+    <div class="card kpi"><div class="v green">${(S.blocks || []).length}</div><div class="l">transactions ancrées</div></div>
+    <div class="card kpi"><div class="v ${sus ? "red" : ""}">${sus ? NAME[sus] : "—"}</div><div class="l">clinique suspecte</div></div>
+  </div>
+  <div class="row r3">${CL.map((c) => {
+    const k = (S.clinics || {})[c] || {}, h = (k.history || []).filter((x) => x.round > 0), last = h[h.length - 1] || {};
+    return `<a class="card" href="#/clinique/${c}" style="display:grid;grid-template-columns:70px minmax(0,1fr);gap:14px;align-items:center;border-left:4px solid ${colorOf(c)}">
+      <svg viewBox="0 0 140 116" width="70" aria-hidden="true">${hospital(10, 6, 120, colorOf(c), "", "")}</svg>
+      <div><b>${NAME[c]}</b><div class="muted" style="font-size:12px">${INFO[c].place}</div>
+        <div style="font-size:12px;margin-top:4px">${esc(k.status || "en attente")}${last.local_acc != null ? ` · modèle local ${pct(last.local_acc)}` : ""}</div></div></a>`;
+  }).join("")}</div>
+  <div class="row">
+    <div class="card"><h2>Accuracy du modèle global</h2><p class="hint">Mesurée sur les patients de test des trois cliniques.</p>
+      ${lineChart([{ name: `Modèle global (${STRAT[cfg.strategy] || "—"})`, color: "#2563eb", points: (S.rounds || []).map((r) => ({ r: r.round, v: r.accuracy })) }], total())}</div>
+  </div>`;
+}
+
+function pageClinic(c) {
+  const k = (S.clinics || {})[c];
+  if (!k) return `<div class="card"><div class="empty">Lancez une fédération depuis la vue d'ensemble pour voir l'activité de ${NAME[c]}.</div></div>`;
+  const cls = k.classes || {}, n = Object.values(cls).reduce((a, b) => a + b, 0) || 1;
+  const bar = Object.keys(CLASS_LABEL).map((x) => `<div style="width:${((cls[x] || 0) / n) * 100}%;background:${CLASS_COLOR[x]}"></div>`).join("");
+  const legend = Object.keys(CLASS_LABEL).map((x) => `<span><i style="background:${CLASS_COLOR[x]}"></i>${CLASS_LABEL[x]} : ${cls[x] || 0}</span>`).join("");
+  const sus = suspect() === c;
+  const hist = (k.history || []).filter((h) => h.round > 0);
+  const rows = hist.map((h) => `<tr><td>${h.round}</td><td>${pct(h.local_acc)}</td><td>${pct(h.global_acc)}</td>
+      <td class="${sus ? "red" : ""}">${h.distance == null ? "—" : h.distance.toFixed(2)}</td>
+      <td class="mono">${short(h.hash)}</td><td class="mono">${h.tx ? short(h.tx) : "—"}</td></tr>`).join("");
+  const lastH = hist[hist.length - 1] || {};
+  return `
+  ${clinicBanner(c, k)}
+  <div class="row r4">
+    <div class="card kpi"><div class="v">${k.samples}</div><div class="l">patients d'entraînement (restent ici)</div></div>
+    <div class="card kpi"><div class="v">${k.test_samples}</div><div class="l">patients de test</div></div>
+    <div class="card kpi"><div class="v blue">${pct(lastH.global_acc)}</div><div class="l">accuracy du modèle global ici</div></div>
+    <div class="card kpi"><div class="v ${k.malicious ? "red" : "green"}">${k.malicious ? "Malveillante" : "Honnête"}</div><div class="l">rôle dans ce scénario</div></div>
+  </div>
+  ${k.malicious ? `<div class="alert red">Dans ce scénario, ${NAME[c]} ${ATTACK[k.attack] || "triche"}. ${sus ? "Sa distance aux autres contributions la désigne comme suspecte, et cette preuve est ancrée dans Fabric." : ""}</div>` : ""}
+  <div class="row r12">
+    <div class="card">
+      <h2>Données locales</h2>
+      <p class="hint">Les patients ne quittent jamais la clinique.</p>
+      <table><tr><td class="muted">Organisation</td><td>${k.msp}</td></tr>
+        <tr><td class="muted">Pair Fabric</td><td class="mono">${k.peer}</td></tr>
+        <tr><td class="muted">Statut</td><td><span class="tag ${/ancr/.test(k.status) ? "green" : /entra|envoy|signature/.test(k.status) ? "orange" : "gray"}">${esc(k.status)}</span></td></tr></table>
+      <div style="margin-top:16px;font-size:13px;font-weight:600">Ses patients d'entraînement par diagnostic</div>
+      ${people(cls)}<div class="legend">${legend}</div>
+    </div>
+    <div class="card">
+      <h2>Son modèle, round par round</h2>
+      <p class="hint">Pointillés : le modèle que la clinique envoie, testé sur ses patients. Trait plein : le modèle global reçu en retour.</p>
+      ${lineChart([
+        { name: "Modèle local envoyé", color: k.malicious ? "#dc2626" : "#ea580c", dash: true, points: hist.map((h) => ({ r: h.round, v: h.local_acc })) },
+        { name: "Modèle global reçu", color: "#2563eb", points: (k.history || []).map((h) => ({ r: h.round, v: h.global_acc })) }], total())}
+    </div>
+  </div>
+  <div class="row r2">
+    <div class="card"><h2>Échanges avec le serveur et la blockchain</h2><p class="hint">Bleu : reçu. Orange : envoyé. Vert : ancré dans Fabric.</p>${events(k.events)}</div>
+    <div class="card"><h2>Contributions ancrées</h2><p class="hint">Chaque mise à jour est signée par ${k.msp} avant d'être ancrée.</p>
+      ${rows ? `<table><tr><th>Round</th><th>Acc. locale</th><th>Acc. globale</th><th>Distance</th><th>Empreinte</th><th>Transaction</th></tr>${rows}</table>` : `<div class="empty">Aucune contribution pour l'instant.</div>`}</div>
+  </div>`;
+}
+
+function pageServer() {
+  const cfg = S.config || {}, sus = suspect();
+  const rs = S.rounds || [];
+  const rows = rs.map((r) => `<tr><td>${r.round}</td><td>${pct(r.accuracy)}</td><td>${pct(r.f1)}</td>
+    <td>${r.round ? (r.accepted || []).map((c) => NAME[c]).join(", ") : "—"}</td>
+    <td>${(r.rejected || []).length ? `<span class="red">${r.rejected.map((c) => NAME[c]).join(", ")}</span>` : "—"}</td>
+    <td class="mono">${short(r.model_hash)}</td></tr>`).join("");
+  const dist = rs.filter((r) => Object.keys(r.distances || {}).length).map((r) => {
+    const d = r.distances, med = Object.values(d).sort((a, b) => a - b)[1];
+    return `<tr><td>${r.round}</td>${CL.map((c) => `<td class="${d[c] > 5 * med ? "red" : ""}" style="${d[c] > 5 * med ? "font-weight:700;background:#fef2f2" : ""}">${(d[c] ?? 0).toFixed(2)}</td>`).join("")}</tr>`;
+  }).join("");
+  return `
+  <div class="row r4">
+    <div class="card kpi"><div class="v">${STRAT[cfg.strategy] || "—"}</div><div class="l">stratégie d'agrégation</div></div>
+    <div class="card kpi"><div class="v">${S.round || 0} / ${total()}</div><div class="l">round</div></div>
+    <div class="card kpi"><div class="v blue">${pct((lastRound() || {}).accuracy)}</div><div class="l">accuracy du modèle global</div></div>
+    <div class="card kpi"><div class="v ${sus ? "red" : ""}">${sus ? NAME[sus] : "—"}</div><div class="l">clinique suspecte (audit)</div></div>
+  </div>
+  <div class="row r2">
+    <div class="card"><h2>Accuracy du modèle global</h2><p class="hint">Évaluée chez chaque clinique, puis moyennée.</p>
+      ${lineChart([{ name: STRAT[cfg.strategy] || "—", color: "#2563eb", points: rs.map((r) => ({ r: r.round, v: r.accuracy })) }], total())}</div>
+    <div class="card"><h2>Audit des contributions</h2><p class="hint">Distance de chaque mise à jour à la médiane des contributions. Ces valeurs sont ancrées avec chaque modèle.</p>
+      ${dist ? `<table><tr><th>Round</th>${CL.map((c) => `<th>${NAME[c]}</th>`).join("")}</tr>${dist}</table>` : `<div class="empty">Pas encore de round.</div>`}
+      ${sus ? `<div class="alert ${cfg.strategy === "fedavg" ? "red" : "green"}" style="margin-top:12px">${NAME[sus]} s'écarte fortement des autres à chaque round. ${cfg.strategy === "fedavg" ? "FedAvg l'a quand même intégrée : le modèle global est contaminé." : `La stratégie ${STRAT[cfg.strategy]} a neutralisé sa contribution.`}</div>` : ""}</div>
+  </div>
+  <div class="row r12">
+    <div class="card"><h2>Journal du serveur</h2>${events(S.server_events)}</div>
+    <div class="card"><h2>Rounds</h2>${rows ? `<table><tr><th>Round</th><th>Accuracy</th><th>F1</th><th>Retenues</th><th>Rejetées</th><th>Empreinte du modèle</th></tr>${rows}</table>` : `<div class="empty">Pas encore de round.</div>`}</div>
+  </div>`;
+}
+
+function pageChain() {
+  const L = LEDGER || {}, blocks = (S.blocks || []).filter((b) => chainFilter === "all" || b.kind === chainFilter);
+  const rows = blocks.slice().reverse().map((b) => `<tr><td>${b.n + 1}</td>
+    <td><span class="tag ${b.kind === "model" ? "blue" : "orange"}">${b.kind === "model" ? "Modèle global" : "Contribution"}</span></td>
+    <td>${b.round}</td><td>${b.signer}</td><td class="mono">${short(b.key, 16)}</td>
+    <td class="mono">${b.duplicate ? "déjà ancré" : short(b.tx, 16)}</td><td class="muted">${b.at}</td></tr>`).join("");
+  const orgs = (L.organizations || []).map((o) => `<tr><td>${NAME[o.clinic]}</td><td>${o.msp}</td><td class="mono">${o.peer}</td></tr>`).join("");
+  const prov = S.provenance ? `<div class="chainview" style="margin-top:12px">${S.provenance.chain.map((m, i) =>
+      `${i ? '<span class="muted">←</span>' : ""}<div class="m"><b>Round ${m.round_id}</b> · ${STRAT[m.strategy] || m.strategy}<div class="mono muted">${short(m.model_hash)}</div></div>`).join("")}</div>` : "";
+  const t = S.tamper;
+  const tam = t ? `<div class="row r2" style="margin-top:12px">
+      <div class="verdict ${t.original.certified ? "ok" : "ko"}"><span class="muted">Modèle authentique</span><b class="${t.original.certified ? "green" : "red"}">${t.original.certified ? "Certifié" : "Refusé"}</b><span class="mono">${short(t.original.hash, 20)}</span></div>
+      <div class="verdict ${t.forged.certified ? "ok" : "ko"}"><span class="muted">${t.param} : ${t.before} → ${t.after}</span><b class="${t.forged.certified ? "green" : "red"}">${t.forged.certified ? "Certifié" : "Refusé : diagnostic bloqué"}</b><span class="mono">${short(t.forged.hash, 20)}</span></div></div>` : "";
+  const fbtn = (v, l) => `<button class="${chainFilter === v ? "" : "secondary"}" data-filter="${v}">${l}</button>`;
+  return `
+  <div class="card" style="background:linear-gradient(110deg,#f0fdf4 0%,#ffffff 55%)"><h2>Les derniers blocs de la chaîne</h2>
+    <p class="hint">Chaque bloc contient une empreinte, jamais un patient ni un poids. Bleu : modèle global. Couleur de la clinique : sa contribution, signée par elle.</p>
+    ${blockArt(S.blocks || [])}</div>
+  <div class="row r12">
+    <div class="card"><h2>Réseau</h2><p class="hint">${S.ledger === "local" ? "Fabric non joignable : registre local utilisé." : "Hyperledger Fabric 2.5, réseau permissionné."}</p>
+      <table><tr><td class="muted">Canal</td><td>${L.channel || "fedtrace"}</td></tr>
+        <tr><td class="muted">Chaincode</td><td>${L.chaincode || "fedtrace"}</td></tr>
+        <tr><td class="muted">Orderer</td><td class="mono">${L.orderer || "—"}</td></tr>
+        <tr><td class="muted">Endossement</td><td>${L.endorsement || "—"}</td></tr></table>
+      <table style="margin-top:12px;white-space:nowrap"><tr><th>Clinique</th><th>Organisation</th><th>Pair</th></tr>${orgs}</table></div>
+    <div class="card"><h2>Transactions</h2><p class="hint">Seules des empreintes SHA-256 sont écrites : ni patients, ni poids.</p>
+      <div class="form" style="margin-bottom:12px">${fbtn("all", "Toutes")}${fbtn("contribution", "Contributions")}${fbtn("model", "Modèles")}</div>
+      <div style="max-height:380px;overflow:auto">${rows ? `<table><tr><th>#</th><th>Type</th><th>Round</th><th>Signé par</th><th>Empreinte</th><th>Transaction</th><th>Heure</th></tr>${rows}</table>` : `<div class="empty">Aucune transaction pour l'instant.</div>`}</div></div>
+  </div>
+  <div class="row r2">
+    <div class="card"><h2>Provenance du modèle final</h2><p class="hint">Chaîne des modèles relue dans Fabric, du modèle final jusqu'au modèle initial.</p>
+      <button class="secondary" id="provBtn" ${S.final_hash && S.status !== "running" ? "" : "disabled"}>Relire la provenance</button>${prov}</div>
+    <div class="card"><h2>Intégrité du modèle</h2><p class="hint">On modifie un seul poids du modèle final (+0,001), puis on demande au registre s'il est certifié.</p>
+      <button class="danger" id="tamperBtn" ${S.final_hash && S.status !== "running" ? "" : "disabled"}>Falsifier un poids</button>${tam}</div>
+  </div>`;
+}
+
+/* ---------- routage et rafraîchissement ---------- */
+function route() {
+  const h = location.hash.replace(/^#\/?/, "");
+  if (h.startsWith("clinique/")) return { key: h.split("/")[1], title: NAME[h.split("/")[1]], crumb: "Cliniques" };
+  if (h === "serveur") return { key: "server", title: "Serveur fédéré", crumb: "Infrastructure" };
+  if (h === "blockchain") return { key: "chain", title: "Blockchain", crumb: "Infrastructure" };
+  return { key: "home", title: "Vue d'ensemble", crumb: "FedTrace" };
+}
+
+let lastHtml = "", lastKey = "";
+function render() {
+  const r = route();
+  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === r.key));
+  $("title").textContent = r.title; $("crumb").textContent = r.crumb;
+  // garder les choix du formulaire pendant les rafraîchissements
+  const keep = {}; ["f-strategy", "f-malicious", "f-attack", "f-rounds"].forEach((id) => { if ($(id)) keep[id] = $(id).value; });
+  const html = r.key === "home" ? pageHome() : r.key === "server" ? pageServer() : r.key === "chain" ? pageChain() : pageClinic(r.key);
+  if (html === lastHtml && r.key === lastKey) return;
+  const scrolls = [...document.querySelectorAll(".log")].map((e) => e.scrollTop);
+  $("page").innerHTML = html; lastHtml = html; lastKey = r.key;
+  document.querySelectorAll(".log").forEach((e, i) => { e.scrollTop = scrolls[i] || 0; });
+  const cfg = S.config || {};
+  const init = { "f-strategy": cfg.strategy || "median", "f-malicious": S.config ? (cfg.malicious || "") : "clinic_C", "f-attack": cfg.attack || "noise" };
+  Object.entries(init).forEach(([id, v]) => { if ($(id)) $(id).value = keep[id] ?? v; });
+  if ($("f-rounds") && keep["f-rounds"]) $("f-rounds").value = keep["f-rounds"];
+  bind();
+}
+
+function bind() {
+  if ($("runBtn")) $("runBtn").onclick = async () => {
+    try {
+      await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strategy: $("f-strategy").value, malicious: $("f-malicious").value || null,
+          attack: $("f-attack").value, rounds: Number($("f-rounds").value) }) });
+      tick();
+    } catch (e) { alert(e.message); }
+  };
+  if ($("tamperBtn")) $("tamperBtn").onclick = async () => { try { await api("/api/tamper", { method: "POST" }); tick(); } catch (e) { alert(e.message); } };
+  if ($("provBtn")) $("provBtn").onclick = async () => { try { await api("/api/provenance"); tick(); } catch (e) { alert(e.message); } };
+  document.querySelectorAll("[data-filter]").forEach((b) => { b.onclick = () => { chainFilter = b.dataset.filter; lastHtml = ""; render(); }; });
+}
+
+function renderChrome() {
+  const running = S.status === "running";
+  $("runDot").className = "sw " + (running ? "busy" : S.status === "terminé" ? "ok" : S.status === "erreur" ? "bad" : "");
+  $("runTxt").textContent = running ? `Fédération en cours · ${S.phase || ""}` : S.status === "terminé" ? "Fédération terminée" : S.status === "erreur" ? "Erreur" : "Prêt";
+  const sus = suspect();
+  CL.forEach((c) => {
+    const k = (S.clinics || {})[c];
+    $("nav-" + c).className = "sw " + (!k ? "" : c === sus || k.malicious ? "bad" : /entra|envoy|signature/.test(k.status) ? "busy" : "ok");
+  });
+  $("nav-server").className = "sw " + (running ? "busy" : S.rounds && S.rounds.length ? "ok" : "");
+  $("nav-chain").className = "sw " + (LEDGER && LEDGER.fabric ? "ok" : "bad");
+  $("nav-home").className = "sw " + (running ? "busy" : "");
+}
+
+async function tick() {
+  try { S = await api("/api/state"); } catch (e) { return; }
+  renderChrome(); render();
+}
+async function checkLedger() {
+  try {
+    LEDGER = await api("/api/ledger");
+    $("ledgerDot").className = "sw " + (LEDGER.fabric ? "ok" : "busy");
+    $("ledgerTxt").textContent = LEDGER.fabric ? "Fabric connecté · 3 organisations" : "Fabric non joignable · registre local";
+  } catch (e) { $("ledgerTxt").textContent = "Serveur injoignable"; }
+}
+window.addEventListener("hashchange", () => { lastHtml = ""; render(); });
+checkLedger(); setInterval(checkLedger, 10000);
+tick(); setInterval(tick, 700);
+</script>
+</body>
+</html>
